@@ -139,9 +139,12 @@ export function FormulairePaiement({
       .get<MoyenPaiementClient[]>("/moyens-paiement-client")
       .then((moyens) => {
         if (!actif) return;
-        const actifs = moyens.filter((m) => m.actif);
-        setMoyensClient(actifs);
-        const principal = actifs.find((m) => m.principal) ?? actifs[0];
+        const moyensMvola = moyens.filter(
+          (m) => m.actif && m.type === "MVOLA",
+        );
+        setMoyensClient(moyensMvola);
+        const principal =
+          moyensMvola.find((m) => m.principal) ?? moyensMvola[0];
         if (principal) {
           setMoyenClientId(principal.id);
         } else {
@@ -234,10 +237,12 @@ export function FormulairePaiement({
 
       // Papi : le client termine son paiement sur la page sécurisée de
       // la passerelle ; il revient ensuite sur cette page (retour=papi).
-      const lien = paiementPapi
-        ? lienPaiementSur(creee?.lienPaiement)
-        : null;
-      if (lien) {
+      if (paiementPapi) {
+        const lien = lienPaiementSur(creee?.lienPaiement);
+        if (!lien) {
+          setErreur(t("paymentLinkUnavailable"));
+          return;
+        }
         window.location.assign(lien);
         return;
       }

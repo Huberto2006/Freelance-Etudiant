@@ -34,6 +34,7 @@ import { BasculeTheme } from "@/features/theme/components/BasculeTheme";
 import { SelecteurLangue } from "@/components/layout/SelecteurLangue";
 import { MessagesLink } from "@/features/messagerie/components/MessagesLink";
 import { NotificationBell } from "@/features/notifications/components/NotificationBell";
+import { DropdownTransition } from "@/components/ui/motion/DropdownTransition";
 
 type NavbarProps = {
   hasSidebar?: boolean;
@@ -72,8 +73,17 @@ export function Navbar({
 
   const pathname = usePathname();
 
-  const [menuProfilOuvert, setMenuProfilOuvert] =
-    useState(false);
+  const [etatMenuProfil, setEtatMenuProfil] = useState({
+    pathname,
+    ouvert: false,
+  });
+
+  if (etatMenuProfil.pathname !== pathname) {
+    setEtatMenuProfil({ pathname, ouvert: false });
+  }
+
+  const menuProfilOuvert =
+    etatMenuProfil.pathname === pathname && etatMenuProfil.ouvert;
 
   const navbarRef = useRef<HTMLElement>(null);
 
@@ -149,7 +159,7 @@ export function Navbar({
    */
 
   function closeMenus() {
-    setMenuProfilOuvert(false);
+    setEtatMenuProfil((etat) => ({ ...etat, ouvert: false }));
   }
 
   /*
@@ -207,16 +217,6 @@ export function Navbar({
       );
     };
   }, []);
-
-  /*
-   * ==========================================================
-   * FERMER LE MENU LORS DU CHANGEMENT DE PAGE
-   * ==========================================================
-   */
-
-  useEffect(() => {
-    closeMenus();
-  }, [pathname]);
 
   /*
    * ==========================================================
@@ -475,7 +475,10 @@ export function Navbar({
                 <button
                   type="button"
                   onClick={() =>
-                    setMenuProfilOuvert((value) => !value)
+                    setEtatMenuProfil({
+                      pathname,
+                      ouvert: !menuProfilOuvert,
+                    })
                   }
                   aria-label={utilisateur
                     ? t("profileMenu")
@@ -574,21 +577,20 @@ export function Navbar({
                     MENU VISITEUR NON CONNECTÉ
                     ================================================== */}
 
-                {menuProfilOuvert && !utilisateur && (
-                  <div
-                    role="menu"
-                    className="
-                      animate-pop
-                      absolute right-0 top-full z-[100]
-                      mt-2 w-64
-                      origin-top-right
-                      overflow-hidden
-                      rounded-xl
-                      border border-ink/10
-                      bg-paper-light
-                      shadow-[0_12px_32px_-12px_rgba(15,23,42,0.28)]
-                    "
-                  >
+                <DropdownTransition
+                  ouvert={menuProfilOuvert && !utilisateur}
+                  role="menu"
+                  className="
+                    absolute right-0 top-full z-[100]
+                    mt-2 w-64
+                    origin-top-right
+                    overflow-hidden
+                    rounded-xl
+                    border border-ink/10
+                    bg-paper-light
+                    shadow-[0_12px_32px_-12px_rgba(15,23,42,0.28)]
+                  "
+                >
 
                     {/* CONNEXION */}
 
@@ -662,28 +664,26 @@ export function Navbar({
                         <SelecteurLangue />
                       </div>
                     </div>
-                  </div>
-                )}
+                </DropdownTransition>
 
                 {/* ==================================================
                     MENU UTILISATEUR CONNECTÉ
                     ================================================== */}
 
-                {menuProfilOuvert && utilisateur && (
-                  <div
-                    role="menu"
-                    className="
-                      animate-pop
-                      absolute right-0 top-full z-[100]
-                      mt-2 w-64
-                      origin-top-right
-                      overflow-hidden
-                      rounded-xl
-                      border border-ink/10
-                      bg-paper-light
-                      shadow-[0_12px_32px_-12px_rgba(15,23,42,0.28)]
-                    "
-                  >
+                <DropdownTransition
+                  ouvert={Boolean(menuProfilOuvert && utilisateur)}
+                  role="menu"
+                  className="
+                    absolute right-0 top-full z-[100]
+                    mt-2 w-64
+                    origin-top-right
+                    overflow-hidden
+                    rounded-xl
+                    border border-ink/10
+                    bg-paper-light
+                    shadow-[0_12px_32px_-12px_rgba(15,23,42,0.28)]
+                  "
+                >
 
                     {/* ==========================================
                         MON PROFIL
@@ -812,8 +812,7 @@ export function Navbar({
                       <span>{t("logout")}</span>
                     </button>
 
-                  </div>
-                )}
+                </DropdownTransition>
               </div>
             )}
           </div>

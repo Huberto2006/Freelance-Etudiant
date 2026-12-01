@@ -527,4 +527,35 @@ et RG-065) est implémenté avec garantie backend.
    suppression logique à définir (aucun pattern `deletedAt` n'existe dans ce
    module).
 
+---
+
+## Addendum du 1er décembre 2026 — reprise des dashboards
+
+### État vérifié
+
+- **Next.js** : passage de la version 16.4.3 à 16.4.6 dans le checkout principal, avec `eslint-config-next` alignée. Le build de production passe et les audits npm complet et production retournent zéro vulnérabilité.
+- **Backend** : build NestJS réussi; 24 suites Jest passent, soit 331 tests.
+- **Frontend** : 24 tests logiques passent; contrôle i18n 2536 clés identiques en FR/MG/EN; TypeScript passe; lint sans erreur et avec deux avertissements préexistants.
+- **Livraisons** : brouillons, versions, corrections répétables, pièces jointes et lien vers la messagerie sont implémentés côté backend/frontend. La migration 1815000000000 est ajoutée pour reprendre les données existantes sans destruction.
+- **Statistiques** : routes étudiant, client et admin raccordées à des agrégats TypeORM réels.
+- **Administration** : garde des routes admin au layout, gestion des utilisateurs/signalements et modération des missions/services. La modération possède désormais des routes admin dédiées, qui masquent les missions privées liées aux commandes de service.
+- **Paiements** : modifications PAPI/MVola, moyens client et traçabilité admin vérifiés par les tests backend existants.
+
+### Matrice de finalisation des dashboards
+
+| Rôle | État | Périmètre vérifié | Reste à faire |
+|---|---|---|---|
+| Étudiant | PARTIEL | Dashboard avec statistiques réelles; routes métier existantes; workflow de livraison enrichi et vérifié par build/tests. | Parcours bout en bout avec un vrai compte et le stockage des pièces jointes. |
+| Client | PARTIEL | Statistiques réelles, suivi des missions/livraisons et moyens/paiements existants; workflow de corrections relié au backend. | Parcours bout en bout et paiements avec un fournisseur réellement configuré. |
+| Administrateur | PARTIEL | Statistiques, utilisateurs, signalements et modération catalogue via routes admin avec contrôle de rôle. | Valider les opérations sur données réelles; les signalements ne remplacent pas un module de litiges financiers. |
+
+### Limites
+
+- Aucun parcours réel n’a été exécuté avec des comptes, fournisseurs de paiement configurés ou une base PostgreSQL opérationnelle.
+- La migration 1815000000000 n’a pas été exécutée sur une base réelle et doit être testée sur un snapshot avant production.
+- Les retraits financiers ne sont pas implémentés; aucun solde retirable n’a été inventé.
+- Aucun module indépendant de litige financier n’a été ajouté; les signalements restent la seule capacité administrative disponible.
+- Les routes de modération acceptent `page` et `limite`, puis le frontend charge les pages de 100 éléments pour assembler la liste complète. Une interface d’administration paginée côté serveur avec total de résultats reste à prévoir si le catalogue devient volumineux.
+- Les retraits et litiges financiers nécessitent des règles métier explicites; les implémenter sans définition pourrait créer des erreurs ou risques financiers.
+
 FIN DU RAPPORT.

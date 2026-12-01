@@ -7,9 +7,32 @@ import { useRouter } from "next/navigation";
 import { usePathname } from "next/navigation";
 
 import { useAuth } from "@/lib/auth-context";
+import type { Role } from "@/types/utilisateurs";
 import { Navbar } from "@/components/layout/Navbar";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Breadcrumb } from "@/components/navigation/Breadcrumb";
+
+const ROUTES_PAR_ROLE: { prefixe: string; role: Role }[] = [
+  { prefixe: "/tableau-de-bord/admin", role: "admin" },
+  { prefixe: "/tableau-de-bord/amis", role: "etudiant" },
+  { prefixe: "/tableau-de-bord/candidatures", role: "etudiant" },
+  { prefixe: "/tableau-de-bord/groupes", role: "etudiant" },
+  { prefixe: "/tableau-de-bord/mes-services", role: "etudiant" },
+  { prefixe: "/tableau-de-bord/parametres/paiements", role: "etudiant" },
+  { prefixe: "/tableau-de-bord/mes-missions", role: "client" },
+  {
+    prefixe: "/tableau-de-bord/parametres/moyens-paiement-client",
+    role: "client",
+  },
+];
+
+function roleRequisPourRoute(pathname: string): Role | null {
+  return (
+    ROUTES_PAR_ROLE.find(
+      ({ prefixe }) => pathname === prefixe || pathname.startsWith(prefixe + "/"),
+    )?.role ?? null
+  );
+}
 
 export default function TableauDeBordLayout({
   children,
@@ -20,6 +43,10 @@ export default function TableauDeBordLayout({
   const { utilisateur, chargement } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const roleRequis = roleRequisPourRoute(pathname);
+  const routeInterdite = Boolean(
+    utilisateur && roleRequis && utilisateur.role !== roleRequis,
+  );
   const estPageMessages =
     pathname === "/tableau-de-bord/messages";
 
@@ -51,8 +78,13 @@ export default function TableauDeBordLayout({
   useEffect(() => {
     if (!chargement && utilisateur?.role === "a_definir") {
       router.replace("/choix-role");
+      return;
     }
-  }, [chargement, utilisateur, router]);
+
+    if (!chargement && utilisateur && roleRequis && utilisateur.role !== roleRequis) {
+      router.replace("/tableau-de-bord");
+    }
+  }, [chargement, utilisateur, pathname, roleRequis, router]);
 
   /*
    * ==========================================================
@@ -100,7 +132,12 @@ export default function TableauDeBordLayout({
    * ==========================================================
    */
 
-  if (chargement || !utilisateur || utilisateur.role === "a_definir") {
+  if (
+    chargement ||
+    !utilisateur ||
+    utilisateur.role === "a_definir" ||
+    routeInterdite
+  ) {
     return (
       <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center bg-paper px-5">
         <ChargementPage libelle={tc("states.loading")} />

@@ -1,6 +1,7 @@
 "use client";
 
 import { StaggerContainer } from "@/components/ui/motion/StaggerContainer";
+import { SkeletonShimmer } from "@/components/ui/motion/SkeletonShimmer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Lock, MapPin, Search, Star, Users } from "lucide-react";
@@ -381,7 +382,20 @@ function SqueletteListe() {
       aria-label={t("skeletonLoading")}
     >
       {Array.from({ length: 6 }).map((_, index) => (
-        <Skeleton key={index} className="h-44 w-full rounded-xl" />
+        <SkeletonShimmer key={index} className="notice-card flex h-44 flex-col gap-3 p-5">
+          <div className="flex items-center gap-3">
+            <Skeleton rond className="h-12 w-12 shrink-0" />
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-3.5 w-32" />
+              <Skeleton className="h-3 w-44" />
+            </div>
+          </div>
+          <Skeleton className="mt-2 h-3 w-2/3" />
+          <div className="mt-auto flex items-center justify-between pt-2">
+            <Skeleton className="h-3 w-24" />
+            <Skeleton className="h-8 w-20" />
+          </div>
+        </SkeletonShimmer>
       ))}
     </div>
   );

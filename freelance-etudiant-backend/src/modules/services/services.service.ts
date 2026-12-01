@@ -84,6 +84,27 @@ export class ServicesService {
     return services.map(projeterService);
   }
 
+  async findAllPourModeration(filtres: FiltrerServicesDto) {
+    const limite = filtres.limite ?? 100;
+    const page = filtres.page ?? 1;
+    const services = await this.repo
+      .createQueryBuilder('service')
+      .leftJoinAndSelect('service.etudiant', 'etudiant')
+      .leftJoinAndSelect('etudiant.utilisateur', 'utilisateur')
+      .where('service.estArchive = false')
+      .andWhere('(service.disponible = true OR service.estModere = false)')
+      .orderBy('service.dateCreation', 'DESC')
+      .take(limite)
+      .skip((page - 1) * limite)
+      .getMany();
+
+    return services.map((service) => ({
+      ...projeterService(service),
+      estModere: service.estModere,
+      disponible: service.disponible,
+    }));
+  }
+
   async findOne(id: string): Promise<ServiceOffert> {
     const service = await this.repo.findOne({
       where: { id },

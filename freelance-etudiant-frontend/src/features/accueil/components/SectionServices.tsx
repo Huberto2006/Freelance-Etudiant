@@ -8,6 +8,7 @@ import type { ServiceOffert } from "@/types/services";
 import { CarteService } from "@/features/services/components/CarteService";
 import { NoticeCard } from "@/components/ui/Notice";
 import { SectionTitre } from "./SectionTitre";
+import { ScrollReveal } from "@/components/ui/motion/ScrollReveal";
 
 /**
  * Section « Services populaires » : les prestations des étudiants les
@@ -48,13 +49,13 @@ export function SectionServices({ services }: { services: ServiceOffert[] }) {
           </div>
         </NoticeCard>
       ) : (
-        <>
+        <ScrollReveal>
           <div className="reveal-grille grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {populaires.map((service) => (
               <CarteService key={service.id} service={service} />
             ))}
           </div>
-        </>
+        </ScrollReveal>
       )}
     </section>
   );

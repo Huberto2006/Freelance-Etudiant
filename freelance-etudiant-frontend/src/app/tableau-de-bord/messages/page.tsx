@@ -114,6 +114,9 @@ function MessagesContent() {
   const groupeIdParam =
     searchParams.get("groupe");
 
+  const livraisonIdParam =
+    searchParams.get("livraison");
+
   const nomParam =
     searchParams.get("nom");
 
@@ -1644,6 +1647,10 @@ function MessagesContent() {
           {
             destinataireId:
               conversationActive.id,
+            livraisonId:
+              contactIdParam === conversationActive.id
+                ? livraisonIdParam || undefined
+                : undefined,
             contenu,
             pieceJointeUrl:
               pieceJointe?.url,

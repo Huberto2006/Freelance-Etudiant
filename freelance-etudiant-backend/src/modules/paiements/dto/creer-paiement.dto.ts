@@ -13,6 +13,7 @@ import {
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { MethodePaiement } from '../enums/statut-transaction.enum';
 import { FOURNISSEURS_PAPI, type FournisseurPapi } from '../papi.service';
+import { REGEX_NUMERO_MVOLA } from '../../moyens-paiement/enums/type-moyen-paiement.enum';
 
 export class CreerPaiementDto {
   /**
@@ -70,35 +71,36 @@ export class CreerPaiementDto {
   moyenPaiementId?: string;
 
   /**
-   * Numero MVola du payeur. Obligatoire pour le paiement en ligne SAUF
-   * si `moyenPaiementClientId` est fourni (le numero est alors repris
-   * du moyen de paiement enregistre) : le backend refuse la requete si
-   * ni l'un ni l'autre n'est present pour une transaction MVola (voir
-   * PaiementsService.creer, RG-PAY-012).
+   * Numero MVola du payeur. S'il est absent, le backend utilise le moyen
+   * MVola principal actif du client, ou le moyen indique par
+   * `moyenPaiementClientId` lorsqu'il est fourni.
    */
   @ApiPropertyOptional({
     example: '0341234567',
     description:
-      'Numero MVola du payeur (paiement mvola uniquement). Optionnel si moyenPaiementClientId est fourni.',
+      'Numero MVola ponctuel du payeur. Si absent, le backend utilise le moyen MVola principal actif ou moyenPaiementClientId.',
   })
   @ValidateIf(
-    (o) => o.methode === MethodePaiement.MVOLA && !o.moyenPaiementClientId,
+    (o) =>
+      o.methode === MethodePaiement.MVOLA &&
+      !o.moyenPaiementClientId &&
+      o.telephoneDebite !== undefined,
   )
   @IsString()
-  @Matches(/^0(34|32|33)\d{7}$/, {
+  @Matches(REGEX_NUMERO_MVOLA, {
     message: 'Le numero MVola doit etre au format 034XXXXXXX (ou 032/033)',
   })
   telephoneDebite?: string;
 
   /**
-   * Moyen de paiement CLIENT enregistre a utiliser (RG-PAY-012) : si
-   * fourni, son numero remplace `telephoneDebite`. Le backend verifie
-   * qu'il appartient bien au client authentifie et qu'il est actif.
+   * Moyen MVola CLIENT enregistré à utiliser pour un débit direct. S'il
+   * est fourni, son numéro remplace `telephoneDebite` après vérification de
+   * son propriétaire, de son statut actif et de son type.
    */
   @ApiPropertyOptional({
     example: '018e2b4c-...',
     description:
-      "Identifiant d'un moyen de paiement du client, enregistre via /moyens-paiement-client. Si absent et qu'aucun telephoneDebite n'est fourni, le moyen principal du client est utilise automatiquement.",
+      "Identifiant d'un moyen MVola du client, enregistré via /moyens-paiement-client. Uniquement pour MVola direct ; si absent et qu'aucun telephoneDebite n'est fourni, le moyen MVola principal actif est utilisé.",
   })
   @IsOptional()
   @IsUUID()

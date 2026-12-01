@@ -29,6 +29,8 @@ export interface Signalement {
 
   traiteParId?: string;
 
+  traitePar?: Utilisateur;
+
   resolution?: string;
 
   dateSignalement: string;

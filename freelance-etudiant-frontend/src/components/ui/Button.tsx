@@ -81,9 +81,9 @@ export function Button({
   const classes = clsx(
     "inline-flex items-center justify-center gap-2 rounded-md font-body font-medium",
     // Transitions ciblées (jamais `all`) : couleur, bordure et léger
-    // enfoncement au clic. 150 ms, courbe unique du design system.
+    // retour tactile au clic. 150 ms, courbe unique du design system.
     "transition-[background-color,border-color,color,opacity,transform] duration-150 ease-out-soft",
-    "cursor-pointer not-disabled:active:translate-y-px disabled:cursor-not-allowed",
+    "cursor-pointer not-disabled:active:scale-[0.985] disabled:cursor-not-allowed",
     variants[variant],
     sizes[size],
     className,

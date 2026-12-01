@@ -28,6 +28,11 @@ export class EnvoyerMessageDto {
   @IsUUID()
   missionId?: string;
 
+  @ApiProperty({ required: false, description: 'Livraison associee au message' })
+  @IsOptional()
+  @IsUUID()
+  livraisonId?: string;
+
   @ApiProperty({ required: false, description: 'URL du fichier joint (retournee par /uploads/document)' })
   @IsOptional()
   @IsString()

@@ -42,11 +42,13 @@ src/
     matching/        algorithme de compatibilite etudiant <-> mission
     messages/        messagerie directe client <-> etudiant
     statistiques/    tableaux de bord admin / etudiant
-    signalements/    litiges et moderation (RG11)
+    signalements/    signalements utilisateur (RG11) ; pas d’entite ni d’API dediee aux litiges
     admin/           gestion des utilisateurs et moderation (RG9)
   app.module.ts
   main.ts
 ```
+Les pages admin Missions/Services s’appuient sur les annuaires publics, qui ne retournent que les contenus publiés. Les endpoints admin savent approuver ou rejeter un contenu, mais il n’existe pas d’endpoint listant les contenus en attente : une file de modération complète dépend de l’ajout de cette API.
+
 
 ## Règles de gestion implémentées
 

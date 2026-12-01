@@ -20,6 +20,7 @@ import { LivraisonsService } from "./livraisons.service";
 import {
   CreerLivraisonDto,
   DemanderCorrectionDto,
+  SauvegarderBrouillonLivraisonDto,
 } from "./dto/livraison.dto";
 
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
@@ -48,7 +49,7 @@ export class LivraisonsController {
   @Roles(Role.ETUDIANT)
   @Post("candidatures/:candidatureId/livraison")
   @ApiOperation({
-    summary: "Déposer une livraison ou envoyer l'unique correction",
+    summary: "Soumettre une nouvelle version de livraison",
   })
   async livrer(
     @Param("candidatureId", ParseUUIDPipe) candidatureId: string,
@@ -56,6 +57,21 @@ export class LivraisonsController {
     @Body() dto: CreerLivraisonDto,
   ) {
     return this.livraisonsService.creer(
+      candidatureId,
+      user.id,
+      dto,
+    );
+  }
+
+  @Roles(Role.ETUDIANT)
+  @Post("candidatures/:candidatureId/livraison/brouillon")
+  @ApiOperation({ summary: "Enregistrer le brouillon d'une livraison" })
+  async sauvegarderBrouillon(
+    @Param("candidatureId", ParseUUIDPipe) candidatureId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: SauvegarderBrouillonLivraisonDto,
+  ) {
+    return this.livraisonsService.sauvegarderBrouillon(
       candidatureId,
       user.id,
       dto,

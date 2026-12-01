@@ -1,3 +1,5 @@
+import { PageTransition } from "@/components/ui/motion/PageTransition";
+
 /**
  * Transition entre les écrans « formulaire » de l'authentification
  * (inscription, mot de passe oublié, réinitialisation, vérification) :
@@ -9,5 +11,5 @@ export default function TemplateFormulaireAuth({
 }: {
   children: React.ReactNode;
 }) {
-  return <div className="page-entree">{children}</div>;
+  return <PageTransition>{children}</PageTransition>;
 }

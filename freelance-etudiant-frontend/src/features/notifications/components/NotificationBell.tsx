@@ -1,6 +1,7 @@
 "use client";
 
 import { BadgeCompteur, NotificationAnimation } from "@/components/ui/motion/NotificationAnimation";
+import { DropdownTransition } from "@/components/ui/motion/DropdownTransition";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -484,30 +485,29 @@ export function NotificationBell() {
           PANNEAU FLOTTANT
       ===================================================== */}
 
-      {ouvert && (
-        <div
-          role="dialog"
-          aria-label={t("bell.title")}
-          className="
-            animate-pop
-            origin-top-right
-            absolute
-            right-0
-            top-full
-            z-[100]
-            mt-3
-            w-[calc(100vw-2rem)]
-            max-w-[390px]
-            overflow-hidden
-            rounded-lg
-            border
-            border-ink/10
-            bg-paper
-            shadow-2xl
-            ring-1
-            ring-black/5
-          "
-        >
+      <DropdownTransition
+        ouvert={ouvert}
+        role="dialog"
+        aria-label={t("bell.title")}
+        className="
+          origin-top-right
+          absolute
+          right-0
+          top-full
+          z-[100]
+          mt-3
+          w-[calc(100vw-2rem)]
+          max-w-[390px]
+          overflow-hidden
+          rounded-lg
+          border
+          border-ink/10
+          bg-paper
+          shadow-2xl
+          ring-1
+          ring-black/5
+        "
+      >
           {/* =================================================
               HEADER
           ================================================= */}
@@ -934,8 +934,7 @@ export function NotificationBell() {
               />
             </Link>
           </div>
-        </div>
-      )}
+      </DropdownTransition>
     </div>
   );
 }

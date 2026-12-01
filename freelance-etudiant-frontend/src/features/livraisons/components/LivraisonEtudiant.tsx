@@ -24,6 +24,7 @@ import type { Evaluation } from "@/types/evaluations";
 import type { Livraison, PieceJointeLivraison } from "@/types/livraisons";
 import type { Transaction } from "@/types/paiements";
 import { Button } from "@/components/ui/Button";
+import { useToast } from "@/components/ui/Toast";
 import {
   Field,
   Input,
@@ -70,20 +71,27 @@ export function LivraisonEtudiant({
       ?.nomEntreprise ??
     t("client");
 
+  const brouillon = livraison?.brouillonDonnees;
+  const toast = useToast();
   const [lienLivrable, setLienLivrable] = useState(
-    livraison?.lienLivrable ?? "",
+    brouillon?.lienLivrable ?? livraison?.lienLivrable ?? "",
   );
   const [plateforme, setPlateforme] = useState<"github" | "gitlab">(
-    livraison?.lienLivrable?.toLowerCase().includes("gitlab.com")
+    (brouillon?.plateforme ?? livraison?.plateforme) === "gitlab" ||
+      livraison?.lienLivrable?.toLowerCase().includes("gitlab.com")
       ? "gitlab"
       : "github",
   );
   const [methode, setMethode] = useState<"depot" | "fichiers">(
-    livraison?.piecesJointes?.length ? "fichiers" : "depot",
+    brouillon?.piecesJointes?.length || livraison?.piecesJointes?.length
+      ? "fichiers"
+      : "depot",
   );
-  const [branche, setBranche] = useState(livraison?.branche ?? "");
+  const [branche, setBranche] = useState(
+    brouillon?.branche ?? livraison?.branche ?? "",
+  );
   const [piecesJointes, setPiecesJointes] = useState<PieceJointeLivraison[]>(
-    livraison?.piecesJointes ?? [],
+    brouillon?.piecesJointes ?? livraison?.piecesJointes ?? [],
   );
   const [uploadEnCours, setUploadEnCours] = useState(false);
 
@@ -91,7 +99,8 @@ export function LivraisonEtudiant({
     commentaireLivraison,
     setCommentaireLivraison,
   ] = useState(
-    livraison?.commentaireLivraison ??
+    brouillon?.commentaireLivraison ??
+      livraison?.commentaireLivraison ??
       "",
   );
 
@@ -268,8 +277,10 @@ export function LivraisonEtudiant({
 
     const peutSoumettre =
       !livraison ||
+      livraison.statut === "brouillon" ||
       (livraison.statut === "correction_demandee" &&
-        !livraison.correctionUtilisee);
+        (livraison.maxRevisions == null ||
+          (livraison.nombreRevisions ?? 0) < livraison.maxRevisions));
     if (envoi || !peutSoumettre) {
       return;
     }
@@ -307,6 +318,37 @@ export function LivraisonEtudiant({
     }
   }
 
+  async function enregistrerBrouillon() {
+    if (envoi || uploadEnCours) return;
+    setErreur(null);
+    setEnvoi(true);
+    try {
+      await api.post<Livraison>(
+        `/candidatures/${candidature.id}/livraison/brouillon`,
+        {
+          lienLivrable:
+            methode === "depot" ? lienLivrable.trim() || undefined : undefined,
+          plateforme: methode === "depot" ? plateforme : undefined,
+          branche:
+            methode === "depot" ? branche.trim() || undefined : undefined,
+          piecesJointes:
+            methode === "fichiers" ? piecesJointes : undefined,
+          commentaireLivraison: commentaireLivraison.trim() || undefined,
+        },
+      );
+      toast.succes(t("draftSavedToast"));
+      await onRafraichir();
+    } catch (error) {
+      setErreur(
+        error instanceof ApiError
+          ? error.message
+          : t("errSaveDraft"),
+      );
+    } finally {
+      setEnvoi(false);
+    }
+  }
+
   return (
     <NoticeCard>
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -331,7 +373,7 @@ export function LivraisonEtudiant({
               clientId,
             )}&nom=${encodeURIComponent(
               clientNom,
-            )}`} size="sm"
+            )}${livraison ? `&livraison=${encodeURIComponent(livraison.id)}` : ""}`} size="sm"
               variant="ghost"
               className="inline-flex items-center gap-2">
               <MessageCircle
@@ -359,20 +401,35 @@ export function LivraisonEtudiant({
           >
             {libelleStatutLivraison(livraison.statut)}
           </Tag>
-          <p className="mt-2 text-sm text-ink-soft">
-            {t("deliverySentOn", {
-              date: dateHeure(
-                livraison.dateDerniereSoumission ?? livraison.dateLivraison,
-              ),
-            })}
-          </p>
+          {livraison.statut === "brouillon" ? (
+            brouillon?.dateMaj && (
+              <p className="mt-2 text-sm text-ink-soft">
+                {t("draftSavedOn", { date: dateHeure(brouillon.dateMaj) })}
+              </p>
+            )
+          ) : (
+            <p className="mt-2 text-sm text-ink-soft">
+              {t("deliverySentOn", {
+                date: dateHeure(
+                  livraison.dateDerniereSoumission ?? livraison.dateLivraison,
+                ),
+              })}
+            </p>
+          )}
         </div>
       )}
 
-      {livraison?.statut === "en_attente" && (
+      {(livraison?.statut === "en_attente" ||
+        livraison?.statut === "resoumise") && (
         <div className="mt-5 rounded-lg border border-ocre/20 bg-ocre/5 p-4">
           <p className="text-sm text-ink">{t("deliveryAwaitingClient")}</p>
         </div>
+      )}
+
+      {livraison?.statut !== "brouillon" && brouillon?.dateMaj && (
+        <p className="mt-3 text-xs text-ink-soft">
+          {t("draftSavedOn", { date: dateHeure(brouillon.dateMaj) })}
+        </p>
       )}
 
       {/* CORRECTION */}
@@ -390,6 +447,23 @@ export function LivraisonEtudiant({
                 livraison.commentaireCorrection
               }
             </p>
+          </div>
+        )}
+
+      {livraison?.statut === "correction_demandee" &&
+        livraison.piecesJointesCorrection &&
+        livraison.piecesJointesCorrection.length > 0 && (
+          <div className="mt-4">
+            <p className="text-xs font-medium text-ink-soft">
+              {t("correctionFiles")}
+            </p>
+            <ul className="mt-2 space-y-2">
+              {livraison.piecesJointesCorrection.map((piece) => (
+                <li key={piece.url}>
+                  <PieceJointeAffichage url={piece.url} nom={piece.nom} />
+                </li>
+              ))}
+            </ul>
           </div>
         )}
 
@@ -483,18 +557,20 @@ export function LivraisonEtudiant({
       {/* FORMULAIRE — présenté en 3 étapes : méthode, informations, aperçu */}
 
       {(!livraison ||
+        livraison.statut === "brouillon" ||
         (livraison.statut === "correction_demandee" &&
-          !livraison.correctionUtilisee)) && (
+          (livraison.maxRevisions == null ||
+            (livraison.nombreRevisions ?? 0) < livraison.maxRevisions))) && (
         <div className="mt-6 max-w-xl border-t border-ink/15 pt-6">
           <p className=" text-xs text-ink-soft font-medium">
-            {livraison
+            {livraison && livraison.statut !== "brouillon"
               ? t("correctMyDelivery")
               : t("sendDelivery")}
           </p>
 
           {livraison && (
             <p className="mt-2 text-sm text-ink-soft">
-              {t("singleCorrectionHint")}
+              {t("revisionHint")}
             </p>
           )}
 
@@ -729,6 +805,16 @@ export function LivraisonEtudiant({
                 {t("previous")}
               </Button>
 
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => void enregistrerBrouillon()}
+                disabled={envoi || uploadEnCours}
+              >
+                {t("saveDraft")}
+              </Button>
+
               {etape < 3 ? (
                 <Button
                   type="button"
@@ -750,7 +836,7 @@ export function LivraisonEtudiant({
                 >
                   {envoi
                     ? t("sending")
-                    : livraison
+                    : livraison && livraison.statut !== "brouillon"
                       ? t("correctMyDelivery")
                       : t("sendDelivery")}
                 </Button>

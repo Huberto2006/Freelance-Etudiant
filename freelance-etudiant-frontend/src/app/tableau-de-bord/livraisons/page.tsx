@@ -348,7 +348,7 @@ function LivraisonsContent() {
       (item) => item.candidatureId === candidature.id,
     );
 
-    if (!livraison) return "a_traiter";
+    if (!livraison || livraison.statut === "brouillon") return "a_traiter";
     if (livraison.statut === "correction_demandee") return "corrections";
     if (livraison.statut === "validee") return "validees";
     return "attente_validation";
@@ -735,7 +735,7 @@ function LivraisonsContent() {
           </Select>
           <Select value={filtreStatut} onChange={(event) => setFiltreStatut(event.target.value)} aria-label={t("filterStatus")}>
             <option value="" disabled hidden>{t("allStatuses")}</option>
-            {["en_attente", "validee", "correction_demandee"].map((valeur) => <option key={valeur} value={valeur}>{libelleStatutLivraison(valeur)}</option>)}
+            {["brouillon", "en_attente", "resoumise", "validee", "correction_demandee"].map((valeur) => <option key={valeur} value={valeur}>{libelleStatutLivraison(valeur)}</option>)}
           </Select>
           <Select value={filtreMethode} onChange={(event) => setFiltreMethode(event.target.value)} aria-label={t("filterMethod")}>
             <option value="" disabled hidden>{t("allMethods")}</option>

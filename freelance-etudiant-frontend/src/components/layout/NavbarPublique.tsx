@@ -21,6 +21,7 @@ import { MessagesLink } from "@/features/messagerie/components/MessagesLink";
 import { NotificationBell } from "@/features/notifications/components/NotificationBell";
 import { MenuDeroulantNav } from "@/components/layout/MenuDeroulantNav";
 import { MenuPersonne } from "@/components/layout/MenuPersonne";
+import { DropdownTransition } from "@/components/ui/motion/DropdownTransition";
 
 /**
  * Un état d'ouverture n'est valable que pour la route sur laquelle il a
@@ -246,34 +247,34 @@ export function NavbarPublique() {
         </div>
       </div>
 
-      {menuMobileOuvert && (
-        <div
-          id="menu-mobile-public"
-          className="animate-slide-down kianja-scrollbar-light max-h-[calc(100dvh-4rem)] overflow-y-auto overflow-x-hidden border-t border-ink/10 bg-paper-light px-4 py-3 lg:hidden"
-        >
-          <nav aria-label={t("publicNav.mobileNav")} className="space-y-1">
-            <Link
-              href={LIEN_ACCUEIL.href}
-              onClick={fermerMenuMobile}
-              aria-current={accueilActif ? "page" : undefined}
-              className={clsx(
-                "block rounded-lg px-3 py-3 text-sm font-medium transition-colors",
-                accueilActif
-                  ? "bg-ink/10 text-ink font-semibold"
-                  : "text-ink-soft hover:bg-ink/5 hover:text-ink",
-              )}
-            >
-              {tn(LIEN_ACCUEIL.label)}
-            </Link>
+      <DropdownTransition
+        ouvert={menuMobileOuvert}
+        variante="glisse"
+        id="menu-mobile-public"
+        className="kianja-scrollbar-light max-h-[calc(100dvh-4rem)] overflow-y-auto overflow-x-hidden border-t border-ink/10 bg-paper-light px-4 py-3 lg:hidden"
+      >
+        <nav aria-label={t("publicNav.mobileNav")} className="space-y-1">
+          <Link
+            href={LIEN_ACCUEIL.href}
+            onClick={fermerMenuMobile}
+            aria-current={accueilActif ? "page" : undefined}
+            className={clsx(
+              "block rounded-lg px-3 py-3 text-sm font-medium transition-colors",
+              accueilActif
+                ? "bg-ink/10 text-ink font-semibold"
+                : "text-ink-soft hover:bg-ink/5 hover:text-ink",
+            )}
+          >
+            {tn(LIEN_ACCUEIL.label)}
+          </Link>
 
-            <GroupeMobile
-              menu={MENU_EXPLORER}
-              pathname={pathname}
-              onNavigate={fermerMenuMobile}
-            />
-          </nav>
-        </div>
-      )}
+          <GroupeMobile
+            menu={MENU_EXPLORER}
+            pathname={pathname}
+            onNavigate={fermerMenuMobile}
+          />
+        </nav>
+      </DropdownTransition>
     </header>
   );
 }

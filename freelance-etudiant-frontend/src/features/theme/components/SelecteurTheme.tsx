@@ -2,6 +2,8 @@
 
 import { Check, Moon, Sun } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { SkeletonShimmer } from "@/components/ui/motion/SkeletonShimmer";
 import { useTheme } from "@/features/theme/theme-context";
 import type { ThemeConfig } from "@/features/theme/theme-config";
 
@@ -29,11 +31,11 @@ export function SelecteurTheme({
 
   if (!estInitialise) {
     return (
-      <div className={`animate-pulse flex items-center gap-2 ${className}`}>
-        <div className="h-7 w-7 rounded-full bg-ink/10" />
-        <div className="h-7 w-7 rounded-full bg-ink/10" />
-        <div className="h-7 w-7 rounded-full bg-ink/10" />
-      </div>
+      <SkeletonShimmer className={`flex items-center gap-2 ${className}`}>
+        <Skeleton rond className="h-7 w-7" />
+        <Skeleton rond className="h-7 w-7" />
+        <Skeleton rond className="h-7 w-7" />
+      </SkeletonShimmer>
     );
   }
 

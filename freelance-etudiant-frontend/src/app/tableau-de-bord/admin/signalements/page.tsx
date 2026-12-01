@@ -94,13 +94,19 @@ export default function AdminSignalementsPage() {
               {s.signalePar && (
                 <div>
                   <dt className="inline font-medium">{t("reports.detailReporter")}: </dt>
-                  <dd className="inline">{s.signalePar.nom}</dd>
+                  <dd className="inline">{s.signalePar.nom} · <span className="font-mono">{s.signaleParId}</span></dd>
                 </div>
               )}
               {s.signalePar?.email && (
                 <div>
                   <dt className="inline font-medium">{t("reports.detailReporterEmail")}: </dt>
                   <dd className="inline">{s.signalePar.email}</dd>
+                </div>
+              )}
+              {s.traiteParId && (
+                <div>
+                  <dt className="inline font-medium">{t("reports.detailProcessedBy")}: </dt>
+                  <dd className="inline">{s.traitePar?.nom ?? "—"} · <span className="font-mono">{s.traiteParId}</span></dd>
                 </div>
               )}
               {s.dateTraitement && (
@@ -226,6 +232,27 @@ export default function AdminSignalementsPage() {
                       <p className="text-xs tabular-nums text-ink-soft">
                         {s.cibleType} · {dateCourte(s.dateSignalement)}
                       </p>
+                      <details className="text-xs">
+                        <summary className="w-fit cursor-pointer text-ink-soft underline underline-offset-2 hover:text-ink">
+                          {t("reports.viewDetails")}
+                        </summary>
+                        <dl className="mt-2 grid gap-x-3 gap-y-1 text-ink-soft sm:grid-cols-2">
+                          <div>
+                            <dt className="inline font-medium">{t("reports.detailTargetId")}: </dt>
+                            <dd className="inline break-all font-mono">{s.cibleId}</dd>
+                          </div>
+                          <div>
+                            <dt className="inline font-medium">{t("reports.detailReporter")}: </dt>
+                            <dd className="inline">{s.signalePar?.nom ?? "—"} · <span className="font-mono">{s.signaleParId}</span></dd>
+                          </div>
+                          {s.signalePar?.email && (
+                            <div>
+                              <dt className="inline font-medium">{t("reports.detailReporterEmail")}: </dt>
+                              <dd className="inline">{s.signalePar.email}</dd>
+                            </div>
+                          )}
+                        </dl>
+                      </details>
 
                       <label htmlFor={idChamp} className="sr-only">
                         {t("reports.resolutionPlaceholder")}
@@ -235,6 +262,7 @@ export default function AdminSignalementsPage() {
                         rows={2}
                         placeholder={t("reports.resolutionPlaceholder")}
                         value={resolutions[s.id] ?? ""}
+                        required
                         disabled={enCours === s.id}
                         onChange={(e) =>
                           setResolutions((prev) => ({
@@ -248,7 +276,7 @@ export default function AdminSignalementsPage() {
                         variant="secondary"
                         className="self-start"
                         loading={enCours === s.id}
-                        disabled={enCours !== null}
+                        disabled={enCours !== null || !resolutions[s.id]?.trim()}
                         onClick={() => void traiter(s.id)}
                       >
                         {t("reports.markProcessed")}

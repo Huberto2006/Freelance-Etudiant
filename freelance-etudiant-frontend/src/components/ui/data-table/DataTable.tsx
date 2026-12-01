@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/Button";
 import { EtatVide, NoticeCard } from "@/components/ui/Notice";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { SkeletonShimmer } from "@/components/ui/motion/SkeletonShimmer";
 import { DataTablePagination } from "./DataTablePagination";
 import { DataTableToolbar } from "./DataTableToolbar";
 import {
@@ -233,7 +234,7 @@ export function DataTable<T>({
                   {visibles.map((ligne) => (
                     <tr
                       key={cleLigne(ligne)}
-                      className="transition-colors hover:bg-ink/[0.02]"
+                      className="transition-colors duration-150 hover:bg-ink/[0.03]"
                     >
                       {colonnes.map((colonne) => (
                         <td
@@ -266,7 +267,7 @@ export function DataTable<T>({
 
 function DataTableSquelette<T>({ colonnes }: { colonnes: ColonneDataTable<T>[] }) {
   return (
-    <div aria-hidden="true" className="notice-card overflow-hidden p-0">
+    <SkeletonShimmer className="notice-card overflow-hidden p-0">
       <table className="w-full border-collapse">
         <tbody className="divide-y divide-ink/10">
           {Array.from({ length: LIGNES_SQUELETTE }).map((_, ligne) => (
@@ -285,6 +286,6 @@ function DataTableSquelette<T>({ colonnes }: { colonnes: ColonneDataTable<T>[] }
           ))}
         </tbody>
       </table>
-    </div>
+    </SkeletonShimmer>
   );
 }

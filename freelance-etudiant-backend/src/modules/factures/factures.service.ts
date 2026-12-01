@@ -60,15 +60,30 @@ export class FacturesService {
       );
     }
 
+    const titreMission = transaction.candidature?.mission?.titre?.trim();
+    const clientNom = transaction.client?.nom?.trim();
+    const clientEmail = transaction.client?.email?.trim();
+    const etudiantNom = transaction.etudiant?.nom?.trim();
+    const datePaiement = transaction.dateConfirmation;
+    if (
+      !titreMission ||
+      !clientNom ||
+      !clientEmail ||
+      !etudiantNom ||
+      !datePaiement ||
+      !Number.isFinite(datePaiement.getTime())
+    ) {
+      throw new BadRequestException(
+        "Impossible d'émettre la facture : certaines données nécessaires au paiement sont absentes.",
+      );
+    }
+
     try {
       return await this.dataSource.transaction(async (manager) => {
         const profilClient = await manager.findOne(ClientProfile, {
           where: { utilisateurId: transaction.clientId },
         });
 
-        const datePaiement =
-          (transaction as Transaction & { dateConfirmation?: Date | null })
-            .dateConfirmation ?? new Date();
         const annee = new Date().getFullYear();
 
         // Increment atomique ; verrou de ligne tenu jusqu'au commit.
@@ -89,11 +104,11 @@ export class FacturesService {
           devise: 'Ar',
           methode: transaction.methode,
           referencePaiement: transaction.reference,
-          titreMission: transaction.candidature?.mission?.titre ?? 'Mission',
-          clientNom: transaction.client?.nom ?? 'Client',
+          titreMission,
+          clientNom,
           clientEntreprise: profilClient?.nomEntreprise ?? null,
-          clientEmail: transaction.client?.email ?? '',
-          etudiantNom: transaction.etudiant?.nom ?? 'Etudiant',
+          clientEmail,
+          etudiantNom,
           emetteurNom:
             this.configService.get<string>('FACTURE_EMETTEUR_NOM')?.trim() ||
             'Kianja',

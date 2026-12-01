@@ -17,10 +17,14 @@ import {
   templateNouvelleMission,
 } from './templates/nouvelle-mission.template';
 import {
+  EmailEtudiantLivraisonData,
   EmailNouvelleCandidatureClientData,
+  templateCorrectionDemandeeEtudiant,
   templateDemandeServiceAccepteeClient,
+  templateLivraisonAccepteeEtudiant,
   templateNouvelleCandidatureClient,
   templateNouvelleLivraisonClient,
+  templateNouvelleVersionLivraisonClient,
 } from './templates/notifications-client.template';
 
 export interface ParamNotificationClient

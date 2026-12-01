@@ -12,7 +12,9 @@
     "refusee": "Refusée"
   },
   "statutLivraison": {
+    "brouillon": "Brouillon",
     "en_attente": "En attente de validation",
+    "resoumise": "Nouvelle version à examiner",
     "validee": "Validée",
     "correction_demandee": "Correction demandée"
   },

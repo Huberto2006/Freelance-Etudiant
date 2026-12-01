@@ -128,7 +128,6 @@ const appeler = (s: PaiementsService, cand = candidature(), existante: Transacti
     'c1',
     75000,
     {},
-    undefined,
     existante,
   );
 
@@ -835,7 +834,7 @@ describe('PaiementsService — fiabilisation Papi', () => {
     it('operateur choisi (Orange Money) transmis a Papi et enregistre', async () => {
       const { service, repo, papi } = creer();
       await (service as unknown as { creerPaiementPapi: Appel }).creerPaiementPapi(
-        candidature(), 'cand1', 'c1', 75000, {}, undefined, null, 'ORANGE_MONEY',
+        candidature(), 'cand1', 'c1', 75000, {}, null, 'ORANGE_MONEY',
       );
       expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ methodeFournisseur: 'ORANGE_MONEY' }));
       const appel = (papi.creerPaiement.mock.calls[0] as [Record<string, unknown>])[0];

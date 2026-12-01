@@ -22,6 +22,7 @@ import { PageHeader, Tag } from "@/components/ui/Notice";
 import { useToast } from "@/components/ui/Toast";
 
 type EtatCompte = "actif" | "suspendu" | "inactif";
+type ActionCompte = "suspendre" | "reactiver" | "activer";
 
 /** État réel du compte, tel que renvoyé par le backend (aucun statut inventé). */
 function etatCompte(utilisateur: Utilisateur): EtatCompte {
@@ -87,25 +88,35 @@ export default function AdminPage() {
   }
 
   /**
-   * Suspend ou réactive un compte. La notification de succès n'est émise
-   * qu'après la réponse positive du backend ; en cas d'échec, l'erreur
-   * (message du backend si disponible) est affichée à la place.
+   * Modifie l'état du compte et n'annonce le succès qu'après la réponse du backend.
    */
-  async function changerSuspension(utilisateur: Utilisateur, suspendre: boolean) {
+  async function changerEtatCompte(
+    utilisateur: Utilisateur,
+    action: ActionCompte,
+  ) {
     setEnCours(utilisateur.id);
     try {
-      await api.patch(
-        `/admin/utilisateurs/${utilisateur.id}/${suspendre ? "suspendre" : "reactiver"}`,
-      );
+      await api.patch(`/admin/utilisateurs/${utilisateur.id}/${action}`);
       toast.succes(
-        t(suspendre ? "users.suspendedToast" : "users.reactivatedToast", {
-          nom: utilisateur.nom,
-        }),
+        t(
+          action === "suspendre"
+            ? "users.suspendedToast"
+            : action === "activer"
+              ? "users.activatedToast"
+              : "users.reactivatedToast",
+          { nom: utilisateur.nom },
+        ),
       );
       await recharger();
     } catch (error) {
       toast.erreur(
-        t(suspendre ? "users.suspendError" : "users.reactivateError"),
+        t(
+          action === "suspendre"
+            ? "users.suspendError"
+            : action === "activer"
+              ? "users.activateError"
+              : "users.reactivateError",
+        ),
         error instanceof ApiError ? error.message : undefined,
       );
     } finally {
@@ -216,9 +227,19 @@ export default function AdminPage() {
             variant="ghost"
             loading={enCours === u.id}
             disabled={enCours !== null}
-            onClick={() => void changerSuspension(u, false)}
+            onClick={() => void changerEtatCompte(u, "reactiver")}
           >
             {t("users.reactivate")}
+          </Button>
+        ) : etatCompte(u) === "inactif" ? (
+          <Button
+            size="sm"
+            variant="secondary"
+            loading={enCours === u.id}
+            disabled={enCours !== null}
+            onClick={() => void changerEtatCompte(u, "activer")}
+          >
+            {t("users.activate")}
           </Button>
         ) : (
           <Button
@@ -314,7 +335,7 @@ export default function AdminPage() {
         libelleConfirmer={t("users.suspendConfirm")}
         enCours={aSuspendre !== null && enCours === aSuspendre.id}
         onConfirmer={() => {
-          if (aSuspendre) void changerSuspension(aSuspendre, true);
+          if (aSuspendre) void changerEtatCompte(aSuspendre, "suspendre");
         }}
         onAnnuler={() => setASuspendre(null)}
       />

@@ -6,6 +6,7 @@ import { LayoutGrid } from "lucide-react";
 
 import { SectionTitre } from "./SectionTitre";
 import { iconePourCategorie } from "@/lib/categories";
+import { ScrollReveal } from "@/components/ui/motion/ScrollReveal";
 
 export interface CategorieAccueil {
   /** Valeur brute du filtre (ex. "Developpement"). */
@@ -38,37 +39,39 @@ export function SectionCategories({
         lienLabel={t("browse")}
       />
 
-      <div className="reveal-grille grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        {categories.map((categorie) => {
-          const Icone = iconePourCategorie(categorie.valeur);
+      <ScrollReveal>
+        <div className="reveal-grille grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          {categories.map((categorie) => {
+            const Icone = iconePourCategorie(categorie.valeur);
 
-          return (
-            <Link
-              key={categorie.valeur}
-              href={`/services?categorie=${encodeURIComponent(categorie.valeur)}`}
-              className="notice-card card-link group flex items-center gap-3 p-4"
-            >
-              <span
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-ink/[0.05] text-ink-soft transition-colors duration-150 group-hover:bg-bleu/10 group-hover:text-bleu-dark"
-                aria-hidden="true"
+            return (
+              <Link
+                key={categorie.valeur}
+                href={`/services?categorie=${encodeURIComponent(categorie.valeur)}`}
+                className="notice-card card-link group flex items-center gap-3 p-4"
               >
-                <Icone size={18} />
-              </span>
+                <span
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-ink/[0.05] text-ink-soft transition-colors duration-150 group-hover:bg-bleu/10 group-hover:text-bleu-dark"
+                  aria-hidden="true"
+                >
+                  <Icone size={18} />
+                </span>
 
-              <span className="min-w-0">
-                <span className="block truncate font-display font-medium text-ink">
-                  {categorie.libelle}
+                <span className="min-w-0">
+                  <span className="block truncate font-display font-medium text-ink">
+                    {categorie.libelle}
+                  </span>
+                  <span className="block text-xs text-ink-soft">
+                    {categorie.total !== undefined
+                      ? t("serviceCount", { count: categorie.total })
+                      : t("discover")}
+                  </span>
                 </span>
-                <span className="block text-xs text-ink-soft">
-                  {categorie.total !== undefined
-                    ? t("serviceCount", { count: categorie.total })
-                    : t("discover")}
-                </span>
-              </span>
-            </Link>
-          );
-        })}
-      </div>
+              </Link>
+            );
+          })}
+        </div>
+      </ScrollReveal>
     </section>
   );
 }

@@ -73,7 +73,7 @@ export function Avatar({
     return (
       <Link
         href={href}
-        className="shrink-0"
+        className="shrink-0 rounded-full transition-transform duration-150 ease-out-soft hover:scale-[1.04] active:scale-[0.98]"
         onClick={(e) => e.stopPropagation()}
       >
         {contenu}

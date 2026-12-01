@@ -12,7 +12,15 @@ import {
 import type { ReactNode } from "react";
 import { clsx } from "clsx";
 import { CircleAlert, CircleCheck, Info, X } from "lucide-react";
+import { AnimatePresence } from "motion/react";
+import * as m from "motion/react-m";
 import { useTranslations } from "next-intl";
+
+import { MouvementLocal } from "@/components/ui/motion/MouvementLocal";
+import {
+  transitionRapide,
+  transitionStandard,
+} from "@/lib/animations/transitions";
 
 /**
  * Notifications de retour d'action (confirmation, erreur, information).
@@ -65,7 +73,6 @@ export function useToast(): ContexteToast {
 }
 
 const MAX_VISIBLES = 4;
-const DUREE_SORTIE_MS = 160;
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastActif[]>([]);
@@ -112,9 +119,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         className="pointer-events-none fixed inset-x-0 bottom-0 z-[90] flex flex-col items-center gap-2 p-4 sm:items-end"
         style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}
       >
-        {toasts.map((toast) => (
-          <ElementToast key={toast.id} toast={toast} onRetirer={retirer} />
-        ))}
+        <MouvementLocal>
+          <AnimatePresence initial={false}>
+            {toasts.map((toast) => (
+              <ElementToast key={toast.id} toast={toast} onRetirer={retirer} />
+            ))}
+          </AnimatePresence>
+        </MouvementLocal>
       </div>
     </ContexteNotifications.Provider>
   );
@@ -138,40 +149,39 @@ function ElementToast({
 }) {
   const t = useTranslations("common.actions");
   const [enPause, setEnPause] = useState(false);
-  const [sortie, setSortie] = useState(false);
   const restant = useRef(toast.duree);
   const debutSegment = useRef(0);
   const style = STYLES_TON[toast.ton];
   const Icone = style.icone;
 
   const fermer = useCallback(() => {
-    setSortie(true);
-    window.setTimeout(() => onRetirer(toast.id), DUREE_SORTIE_MS);
+    onRetirer(toast.id);
   }, [onRetirer, toast.id]);
 
   // Minuterie suspendue au survol et au focus : le temps restant est
   // conservé, l'utilisateur n'est jamais privé de la lecture du message.
   useEffect(() => {
-    if (enPause || sortie) return;
+    if (enPause) return;
     debutSegment.current = Date.now();
     const minuterie = window.setTimeout(fermer, restant.current);
     return () => {
       window.clearTimeout(minuterie);
-      restant.current -= Date.now() - debutSegment.current;
+      restant.current = Math.max(0, restant.current - (Date.now() - debutSegment.current));
     };
-  }, [enPause, sortie, fermer]);
+  }, [enPause, fermer]);
 
   return (
-    <div
+    <m.div
+      layout
       role={toast.ton === "erreur" ? "alert" : "status"}
+      initial={{ opacity: 0, y: 10, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1, transition: transitionStandard }}
+      exit={{ opacity: 0, y: 6, scale: 0.98, transition: transitionRapide }}
       onMouseEnter={() => setEnPause(true)}
       onMouseLeave={() => setEnPause(false)}
       onFocus={() => setEnPause(true)}
       onBlur={() => setEnPause(false)}
-      className={clsx(
-        "pointer-events-auto relative w-full max-w-sm overflow-hidden rounded-lg border border-ink/15 bg-paper-light shadow-[0_10px_30px_-10px_rgba(15,23,42,0.35)]",
-        sortie ? "animate-toast-out" : "animate-toast-in",
-      )}
+      className="pointer-events-auto relative w-full max-w-sm overflow-hidden rounded-lg border border-ink/15 bg-paper-light shadow-[0_10px_30px_-10px_rgba(15,23,42,0.35)]"
     >
       <div className="flex items-start gap-3 p-3.5 pr-2.5">
         <Icone
@@ -208,6 +218,6 @@ function ElementToast({
           animationPlayState: enPause ? "paused" : "running",
         }}
       />
-    </div>
+    </m.div>
   );
 }

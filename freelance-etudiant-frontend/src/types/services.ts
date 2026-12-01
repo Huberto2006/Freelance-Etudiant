@@ -19,6 +19,8 @@ export interface ServiceOffert {
 
   disponible: boolean;
 
+  estModere?: boolean;
+
   /**
    * Service archivé par son propriétaire (suppression logique) :
    * absent du catalogue public et non commandable, mais conservé

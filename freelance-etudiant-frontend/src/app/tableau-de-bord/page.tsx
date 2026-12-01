@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "@/lib/auth-context";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import type { Candidature } from "@/types/candidatures";
 import type { Livraison } from "@/types/livraisons";
 import type { Mission } from "@/types/missions";
@@ -81,6 +81,8 @@ interface StatsAdmin {
   nombreInscrits: {
     etudiants: number;
     clients: number;
+    administrateurs?: number;
+    aDefinir?: number;
     total: number;
   };
   volumeAffairesGlobal: number;
@@ -91,6 +93,22 @@ interface StatsAdmin {
   missions: {
     total: number;
     terminees: number;
+    parStatut?: Record<string, number>;
+  };
+  transactions?: {
+    total: number;
+    parStatut?: Record<string, number>;
+    montantsParStatut?: Record<string, number>;
+    montantConfirme?: number;
+    montantLibere?: number;
+  };
+  candidatures?: {
+    total: number;
+    parStatut: Record<string, number>;
+  };
+  livraisons?: {
+    total: number;
+    parStatut: Record<string, number>;
   };
 }
 
@@ -101,7 +119,32 @@ interface StatsEtudiant {
   }[];
   tauxAcceptationCandidatures: number;
   missionsEnCours: number;
+  missionsTerminees: number;
+  revenus: {
+    confirmes: number;
+    liberes: number;
+    total: number;
+  };
   totalCandidatures: number;
+}
+
+interface StatsClient {
+  missionsPubliees: number;
+  candidaturesRecues: number;
+  commandes: {
+    enCours: number;
+    terminees: number;
+    total: number;
+  };
+  depenses: {
+    confirmees: number;
+    liberees: number;
+    total: number;
+  };
+  depensesMensuelles: {
+    mois: string;
+    montant: number;
+  }[];
 }
 
 interface DonneesEtudiant {
@@ -113,6 +156,7 @@ interface DonneesEtudiant {
 }
 
 interface DonneesClient {
+  stats: EtatSection<StatsClient>;
   missions: EtatSection<Mission[]>;
   candidatures: EtatSection<Candidature[]>;
   livraisons: EtatSection<Livraison[]>;
@@ -126,6 +170,10 @@ interface DonneesAdmin {
   paiements: EtatSection<Transaction[]>;
   utilisateurs: EtatSection<Utilisateur[]>;
 }
+
+type ErreurSuppressionActivite =
+  | { type: "element"; id: string; message: string }
+  | { type: "tout"; message: string };
 
 /**
  * Charge une section en isolant les erreurs : une panne d'un endpoint
@@ -196,8 +244,9 @@ export default function TableauDeBordVueEnsemble() {
         setDonneesClient(null);
         setDonneesAdmin(null);
       } else if (role === "client") {
-        const [missions, candidatures, livraisons, paiements, notifications] =
+        const [stats, missions, candidatures, livraisons, paiements, notifications] =
           await Promise.all([
+            chargerSection<StatsClient>("/statistiques/client/me"),
             chargerSection<Mission[]>("/missions/me/mes-missions"),
             chargerSection<Candidature[]>("/candidatures/client"),
             chargerSection<Livraison[]>("/livraisons/client/toutes"),
@@ -207,6 +256,7 @@ export default function TableauDeBordVueEnsemble() {
 
         if (!actif) return;
         setDonneesClient({
+          stats,
           missions,
           candidatures,
           livraisons,
@@ -389,22 +439,13 @@ function VueEtudiant({
     (candidature) => candidature.missionId,
   );
 
-  const totalRevenusLiberes = paiements
-    ? paiements
-        .filter((paiement) => paiement.statut === "liberee")
-        .reduce((somme, paiement) => somme + versNombre(paiement.montant), 0)
-    : stats
-      ? stats.revenusMensuels.reduce(
-          (somme, ligne) => somme + versNombre(ligne.revenu),
-          0,
-        )
-      : null;
+  const totalRevenusLiberes = stats?.revenus.liberes ?? null;
 
   const totalEnAttente = paiements
     ? paiements
         .filter((paiement) => paiement.statut === "en_attente")
         .reduce((somme, paiement) => somme + versNombre(paiement.montant), 0)
-    : 0;
+    : null;
 
   const livraisonsEnAttente = livraisons
     ? livraisons.filter((livraison) => livraison.statut === "en_attente")
@@ -414,7 +455,7 @@ function VueEtudiant({
   const livraisonsCorrection = livraisons
     ? livraisons.filter((livraison) => livraison.statut === "correction_demandee")
         .length
-    : 0;
+    : null;
 
   const profil = utilisateur.profilEtudiant;
 
@@ -432,12 +473,15 @@ function VueEtudiant({
     string | null
   >(null);
   const [effacementEnCours, setEffacementEnCours] = useState(false);
+  const [erreurSuppressionActivite, setErreurSuppressionActivite] =
+    useState<ErreurSuppressionActivite | null>(null);
 
   const activiteFiltree = activite.filter(
     (evenement) => !idsActiviteSupprimes.has(evenement.id),
   );
 
   async function supprimerActivite(idEvenement: string) {
+    setErreurSuppressionActivite(null);
     setSuppressionEnCoursId(idEvenement);
 
     // Optimiste : on retire immédiatement l'activité de la timeline.
@@ -453,6 +497,11 @@ function VueEtudiant({
         suivant.delete(idEvenement);
         return suivant;
       });
+      setErreurSuppressionActivite({
+        type: "element",
+        id: idEvenement,
+        message: error instanceof ApiError ? error.message : t("deleteActivityError"),
+      });
     } finally {
       setSuppressionEnCoursId(null);
     }
@@ -465,6 +514,7 @@ function VueEtudiant({
       return;
     }
 
+    setErreurSuppressionActivite(null);
     setEffacementEnCours(true);
     const idsAffiches = activiteFiltree.map((e) => e.id);
 
@@ -484,6 +534,10 @@ function VueEtudiant({
         const suivant = new Set(prev);
         for (const id of idsAffiches) suivant.delete(id);
         return suivant;
+      });
+      setErreurSuppressionActivite({
+        type: "tout",
+        message: error instanceof ApiError ? error.message : t("clearActivityError"),
       });
     } finally {
       setEffacementEnCours(false);
@@ -540,9 +594,11 @@ function VueEtudiant({
               tone="ink"
               label={t("deliveries")}
               value={livraisonsEnAttente ?? "—"}
-              sublabel={t("correctionsRequested", {
-                count: livraisonsCorrection,
-              })}
+              sublabel={
+                livraisonsCorrection === null
+                  ? undefined
+                  : t("correctionsRequested", { count: livraisonsCorrection })
+              }
             />
 
             <StatCard
@@ -555,7 +611,7 @@ function VueEtudiant({
                   : "—"
               }
               sublabel={
-                totalEnAttente > 0
+                totalEnAttente !== null && totalEnAttente > 0
                   ? t("pendingAmount", { montant: formatArgent(totalEnAttente) })
                   : undefined
               }
@@ -621,6 +677,10 @@ function VueEtudiant({
         livraisons !== null &&
         notifications !== null ? (
           <DashboardActions actions={actions} />
+        ) : [donnees.candidatures, donnees.livraisons, donnees.notifications].some(
+            (section) => section.statut === "erreur",
+          ) ? (
+          <ErreurSection onReessayer={onReessayer} />
         ) : (
           <div role="status" aria-label={t("loadingActions")}>
             <SkeletonListe nombre={2} />
@@ -654,6 +714,10 @@ function VueEtudiant({
       >
         {candidatures !== null && livraisons !== null ? (
           <ProjetsEnCours projets={projets} libelleInterlocuteur={t("clientLabel")} />
+        ) : [donnees.candidatures, donnees.livraisons].some(
+            (section) => section.statut === "erreur",
+          ) ? (
+          <ErreurSection onReessayer={onReessayer} />
         ) : (
           <div role="status" aria-label={t("loadingProjects")}>
             <SkeletonListe nombre={2} />
@@ -670,13 +734,27 @@ function VueEtudiant({
             className="h-full"
           >
             {notifications !== null ? (
-              <ActiviteRecente
-                evenements={activiteFiltree}
-                onSupprimer={supprimerActivite}
-                suppressionEnCoursId={suppressionEnCoursId}
-                onToutEffacer={toutEffacerActivite}
-                effacementEnCours={effacementEnCours}
-              />
+              <>
+                {erreurSuppressionActivite && (
+                  <ErreurSection
+                    message={erreurSuppressionActivite.message}
+                    onReessayer={() => {
+                      if (erreurSuppressionActivite.type === "tout") {
+                        void toutEffacerActivite();
+                      } else {
+                        void supprimerActivite(erreurSuppressionActivite.id);
+                      }
+                    }}
+                  />
+                )}
+                <ActiviteRecente
+                  evenements={activiteFiltree}
+                  onSupprimer={supprimerActivite}
+                  suppressionEnCoursId={suppressionEnCoursId}
+                  onToutEffacer={toutEffacerActivite}
+                  effacementEnCours={effacementEnCours}
+                />
+              </>
             ) : donnees.notifications.statut === "erreur" ? (
               <ErreurSection
                 message={t("activityLoadError")}
@@ -724,6 +802,8 @@ function VueClient({
     dateCourte: formatDateCourte,
   } = useFormats();
   const { statutTransaction: libelleStatutTransaction } = useLabels();
+  const stats =
+    donnees.stats.statut === "succes" ? donnees.stats.donnees ?? null : null;
   const missions =
     donnees.missions.statut === "succes" ? donnees.missions.donnees ?? [] : null;
   const candidatures =
@@ -743,30 +823,19 @@ function VueClient({
       ? donnees.notifications.donnees ?? []
       : null;
 
-  const missionsEnCours =
-    missions?.filter((mission) => mission.statut === "en_cours") ?? [];
-  const missionsTerminees =
-    missions?.filter((mission) => mission.statut === "terminee") ?? [];
   const candidaturesEnAttente =
     candidatures?.filter((candidature) => candidature.statut === "en_attente") ??
     [];
   const livraisonsAValider =
     livraisons?.filter((livraison) => livraison.statut === "en_attente") ?? [];
 
-  const depensesEngagees = paiements
-    ? paiements
-        .filter(
-          (paiement) =>
-            paiement.statut === "confirmee" || paiement.statut === "liberee",
-        )
-        .reduce((somme, paiement) => somme + versNombre(paiement.montant), 0)
-    : null;
+  const depensesEngagees = stats?.depenses.total ?? null;
 
   const depensesEnAttente = paiements
     ? paiements
         .filter((paiement) => paiement.statut === "en_attente")
         .reduce((somme, paiement) => somme + versNombre(paiement.montant), 0)
-    : 0;
+    : null;
 
   const actionsRapides = construireActionsRapidesClient(tl);
 
@@ -799,12 +868,15 @@ function VueClient({
     string | null
   >(null);
   const [effacementEnCours, setEffacementEnCours] = useState(false);
+  const [erreurSuppressionActivite, setErreurSuppressionActivite] =
+    useState<ErreurSuppressionActivite | null>(null);
 
   const activiteFiltree = activite.filter(
     (evenement) => !idsActiviteSupprimes.has(evenement.id),
   );
 
   async function supprimerActivite(idEvenement: string) {
+    setErreurSuppressionActivite(null);
     setSuppressionEnCoursId(idEvenement);
     setIdsActiviteSupprimes((prev) => new Set(prev).add(idEvenement));
 
@@ -816,6 +888,11 @@ function VueClient({
         const suivant = new Set(prev);
         suivant.delete(idEvenement);
         return suivant;
+      });
+      setErreurSuppressionActivite({
+        type: "element",
+        id: idEvenement,
+        message: error instanceof ApiError ? error.message : t("deleteActivityError"),
       });
     } finally {
       setSuppressionEnCoursId(null);
@@ -829,6 +906,7 @@ function VueClient({
       return;
     }
 
+    setErreurSuppressionActivite(null);
     setEffacementEnCours(true);
     const idsAffiches = activiteFiltree.map((e) => e.id);
 
@@ -847,6 +925,10 @@ function VueClient({
         for (const id of idsAffiches) suivant.delete(id);
         return suivant;
       });
+      setErreurSuppressionActivite({
+        type: "tout",
+        message: error instanceof ApiError ? error.message : t("clearActivityError"),
+      });
     } finally {
       setEffacementEnCours(false);
     }
@@ -861,11 +943,10 @@ function VueClient({
 
       {/* ==================== STATISTIQUES ==================== */}
       <section aria-label={t("projectsState")}>
-        {missions === null || candidatures === null ? (
-          donnees.missions.statut === "erreur" &&
-          donnees.candidatures.statut === "erreur" ? (
+        {stats === null ? (
+          donnees.stats.statut === "erreur" ? (
             <ErreurSection
-              message={t("projectsLoadError")}
+              message={t("statsLoadError")}
               onReessayer={onReessayer}
             />
           ) : (
@@ -886,21 +967,19 @@ function VueClient({
               icon={BriefcaseBusiness}
               tone="ocre"
               label={t("publishedMissions")}
-              value={missions.length}
-              sublabel={t("missionsBreakdown", {
-                enCours: missionsEnCours.length,
-                terminees: missionsTerminees.length,
-              })}
+              value={stats.missionsPubliees}
             />
 
             <StatCard
               icon={ClipboardList}
               tone="ocre"
               label={t("applicationsReceived")}
-              value={candidatures.length}
-              sublabel={t("awaitingReview", {
-                count: candidaturesEnAttente.length,
-              })}
+              value={stats.candidaturesRecues}
+              sublabel={
+                candidatures === null
+                  ? undefined
+                  : t("awaitingReview", { count: candidaturesEnAttente.length })
+              }
             />
 
             <StatCard
@@ -908,7 +987,7 @@ function VueClient({
               tone="ink"
               label={t("deliveriesToValidate")}
               value={livraisons === null ? "—" : livraisonsAValider.length}
-              sublabel={t("submittedByStudents")}
+              sublabel={livraisons === null ? undefined : t("submittedByStudents")}
             />
 
             <StatCard
@@ -921,7 +1000,7 @@ function VueClient({
                   : "—"
               }
               sublabel={
-                depensesEnAttente > 0
+                depensesEnAttente !== null && depensesEnAttente > 0
                   ? t("pendingVerification", {
                       montant: formatArgent(depensesEnAttente),
                     })
@@ -931,6 +1010,53 @@ function VueClient({
           </StaggerContainer>
         )}
       </section>
+
+      <DashboardSection
+        titre={t("clientFinancialOverview")}
+        icone={Banknote}
+        className="mt-8"
+      >
+        {stats === null ? (
+          donnees.stats.statut === "erreur" ? (
+            <ErreurSection
+              message={t("statsLoadError")}
+              onReessayer={onReessayer}
+            />
+          ) : (
+            <div role="status" aria-label={t("loadingStats")}>
+              <SkeletonListe nombre={2} />
+            </div>
+          )
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div>
+              <BarreMensuelle
+                titre={t("spendingEvolution")}
+                sous_titre={t("spendingEvolutionSub")}
+                donnees={stats.depensesMensuelles}
+                cleValeur="montant"
+                cleLabel="mois"
+                formatValeur={(valeur) =>
+                  valeur >= 1000
+                    ? `${Math.round(valeur / 1000)}k`
+                    : String(Math.round(valeur))
+                }
+              />
+            </div>
+            <div>
+              <AnneauRepartition
+                titre={t("ordersByStatus")}
+                donnees={[
+                  { categorie: t("ordersOngoing"), total: stats.commandes.enCours },
+                  { categorie: t("ordersCompleted"), total: stats.commandes.terminees },
+                ]}
+                cleValeur="total"
+                cleLabel="categorie"
+              />
+            </div>
+          </div>
+        )}
+      </DashboardSection>
 
       {/* ============ ACTIONS RAPIDES ============ */}
       <DashboardSection titre={t("quickActions")} icone={Zap} className="mt-8">
@@ -945,6 +1071,10 @@ function VueClient({
       >
         {candidatures !== null && livraisons !== null && paiements !== null ? (
           <DashboardActions actions={actionsUrgentes} />
+        ) : [donnees.candidatures, donnees.livraisons, donnees.paiements].some(
+            (section) => section.statut === "erreur",
+          ) ? (
+          <ErreurSection onReessayer={onReessayer} />
         ) : (
           <div role="status" aria-label={t("loadingActions")}>
             <SkeletonListe nombre={2} />
@@ -988,6 +1118,10 @@ function VueClient({
             videHref="/tableau-de-bord/mes-missions"
             videLibelle={t("publishMission")}
           />
+        ) : [donnees.missions, donnees.candidatures, donnees.livraisons].some(
+            (section) => section.statut === "erreur",
+          ) ? (
+          <ErreurSection onReessayer={onReessayer} />
         ) : (
           <div role="status" aria-label={t("loadingMissions")}>
             <SkeletonListe nombre={2} />
@@ -1073,15 +1207,29 @@ function VueClient({
         className="mt-8"
       >
         {notifications !== null ? (
-          <ActiviteRecente
-            evenements={activiteFiltree}
-            videTitre={t("noActivity")}
-            videDescription={t("noActivityClientHint")}
-            onSupprimer={supprimerActivite}
-            suppressionEnCoursId={suppressionEnCoursId}
-            onToutEffacer={toutEffacerActivite}
-            effacementEnCours={effacementEnCours}
-          />
+          <>
+            {erreurSuppressionActivite && (
+              <ErreurSection
+                message={erreurSuppressionActivite.message}
+                onReessayer={() => {
+                  if (erreurSuppressionActivite.type === "tout") {
+                    void toutEffacerActivite();
+                  } else {
+                    void supprimerActivite(erreurSuppressionActivite.id);
+                  }
+                }}
+              />
+            )}
+            <ActiviteRecente
+              evenements={activiteFiltree}
+              videTitre={t("noActivity")}
+              videDescription={t("noActivityClientHint")}
+              onSupprimer={supprimerActivite}
+              suppressionEnCoursId={suppressionEnCoursId}
+              onToutEffacer={toutEffacerActivite}
+              effacementEnCours={effacementEnCours}
+            />
+          </>
         ) : donnees.notifications.statut === "erreur" ? (
           <ErreurSection
             message={t("activityLoadError")}
@@ -1116,7 +1264,12 @@ function VueAdmin({
     "dashboardPages.dashboardLib",
   ) as unknown as Traducteur;
   const { argent: formatArgent, nombre: formatNombre } = useFormats();
-  const { statutTransaction: libelleStatutTransaction } = useLabels();
+  const {
+    statutMission: libelleStatutMission,
+    statutCandidature: libelleStatutCandidature,
+    statutLivraison: libelleStatutLivraison,
+    statutTransaction: libelleStatutTransaction,
+  } = useLabels();
   const { categorie: libelleCategorie } = useOptionLabels();
   const stats =
     donnees.stats.statut === "succes"
@@ -1147,6 +1300,22 @@ function VueAdmin({
     [];
   const comptesSuspendus =
     utilisateurs?.filter((utilisateur) => utilisateur.estSuspendu) ?? [];
+  const paiementsEnAttenteTotal = stats?.transactions?.parStatut
+    ? stats.transactions.parStatut.en_attente ?? 0
+    : paiements?.filter((paiement) => paiement.statut === "en_attente").length ?? null;
+  const paiementsTraitesTotal = stats?.transactions?.parStatut
+    ? Object.entries(stats.transactions.parStatut)
+        .filter(([statut]) => statut !== "en_attente" && statut !== "annulee")
+        .reduce((total, [, nombre]) => total + nombre, 0)
+    : paiements === null
+      ? null
+      : paiementsTraites.length;
+  const montantConfirme =
+    stats?.transactions?.montantConfirme ??
+    stats?.transactions?.montantsParStatut?.confirmee;
+  const montantLibere =
+    stats?.transactions?.montantLibere ??
+    stats?.transactions?.montantsParStatut?.liberee;
 
   // « À surveiller » : uniquement les problèmes réellement détectés.
   const surveillance: ActionUrgente[] = [];
@@ -1244,7 +1413,7 @@ function VueAdmin({
               tone="ocre"
               label={t("publishedMissions")}
               value={stats.missions.total}
-              sublabel={t("validatedDeliveries", {
+              sublabel={t("missionsCompleted", {
                 count: stats.missions.terminees,
               })}
             />
@@ -1254,20 +1423,25 @@ function VueAdmin({
               tone="ocre"
               label={t("businessVolume")}
               value={formatArgent(stats.volumeAffairesGlobal)}
-              sublabel={t("validatedDeliveriesLabel")}
+              sublabel={
+                montantConfirme !== undefined && montantLibere !== undefined
+                  ? t("paymentsAmountBreakdown", {
+                      confirmees: formatArgent(montantConfirme),
+                      liberees: formatArgent(montantLibere),
+                    })
+                  : undefined
+              }
             />
 
             <StatCard
               icon={Wallet}
               tone="ink"
               label={t("processedPayments")}
-              value={paiements === null ? "—" : paiementsTraites.length}
+              value={paiementsTraitesTotal ?? "—"}
               sublabel={
-                paiements === null
+                paiementsEnAttenteTotal === null
                   ? undefined
-                  : t("paymentsAwaiting", {
-                      count: paiementsEnAttente.length,
-                    })
+                  : t("paymentsAwaiting", { count: paiementsEnAttenteTotal })
               }
             />
           </StaggerContainer>
@@ -1288,6 +1462,10 @@ function VueAdmin({
             libelleVide={t("nothingToReport")}
             descriptionVide={t("platformNormal")}
           />
+        ) : [donnees.signalements, donnees.paiements, donnees.utilisateurs].some(
+            (section) => section.statut === "erreur",
+          ) ? (
+          <ErreurSection onReessayer={onReessayer} />
         ) : (
           <div role="status" aria-label={t("loadingWatch")}>
             <SkeletonListe nombre={2} />
@@ -1302,9 +1480,13 @@ function VueAdmin({
         className="mt-8"
       >
         {stats === null ? (
-          <div role="status" aria-label={t("loadingIndicators")}>
-            <SkeletonListe nombre={1} />
-          </div>
+          donnees.stats.statut === "erreur" ? (
+            <ErreurSection onReessayer={onReessayer} />
+          ) : (
+            <div role="status" aria-label={t("loadingIndicators")}>
+              <SkeletonListe nombre={1} />
+            </div>
+          )
         ) : (
           <div className="grid gap-4 lg:grid-cols-2">
             <AnneauRepartition
@@ -1317,6 +1499,77 @@ function VueAdmin({
               cleValeur="total"
               cleLabel="categorie"
             />
+
+            {stats.missions.parStatut && (
+              <AnneauRepartition
+                titre={t("missionsByStatus")}
+                donnees={Object.entries(stats.missions.parStatut).map(
+                  ([statut, total]) => ({
+                    categorie: libelleStatutMission(statut),
+                    total,
+                  }),
+                )}
+                cleValeur="total"
+                cleLabel="categorie"
+              />
+            )}
+
+            {stats.candidatures?.parStatut && (
+              <AnneauRepartition
+                titre={t("applicationsByStatus")}
+                donnees={Object.entries(stats.candidatures.parStatut).map(
+                  ([statut, total]) => ({
+                    categorie: libelleStatutCandidature(statut),
+                    total,
+                  }),
+                )}
+                cleValeur="total"
+                cleLabel="categorie"
+              />
+            )}
+
+            {stats.livraisons?.parStatut && (
+              <AnneauRepartition
+                titre={t("deliveriesByStatus")}
+                donnees={Object.entries(stats.livraisons.parStatut).map(
+                  ([statut, total]) => ({
+                    categorie: libelleStatutLivraison(statut),
+                    total,
+                  }),
+                )}
+                cleValeur="total"
+                cleLabel="categorie"
+              />
+            )}
+
+            {stats.transactions?.parStatut && (
+              <AnneauRepartition
+                titre={t("paymentsByStatus")}
+                donnees={Object.entries(stats.transactions.parStatut).map(
+                  ([statut, total]) => ({
+                    categorie: libelleStatutTransaction(statut),
+                    total,
+                  }),
+                )}
+                cleValeur="total"
+                cleLabel="categorie"
+              />
+            )}
+
+            {stats.transactions?.montantsParStatut && (
+              <AnneauRepartition
+                titre={t("paymentAmountsByStatus")}
+                donnees={Object.entries(stats.transactions.montantsParStatut).map(
+                  ([statut, montant]) => ({
+                    categorie: libelleStatutTransaction(statut),
+                    montant,
+                  }),
+                )}
+                cleValeur="montant"
+                cleLabel="categorie"
+                formatValeur={formatArgent}
+              />
+            )}
 
             <NoticeCard className="flex flex-col items-center justify-center gap-6 p-6">
               <JaugeCirculaire
@@ -1358,6 +1611,9 @@ function VueAdmin({
             videTitre={t("noRecentActivity")}
             videDescription={t("noRecentActivityHint")}
           />
+        ) : donnees.signalements.statut === "erreur" ||
+          donnees.paiements.statut === "erreur" ? (
+          <ErreurSection onReessayer={onReessayer} />
         ) : (
           <div role="status" aria-label={t("loadingPlatformActivity")}>
             <SkeletonListe nombre={3} />

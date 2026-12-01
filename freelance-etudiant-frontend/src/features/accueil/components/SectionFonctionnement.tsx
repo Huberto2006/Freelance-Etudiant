@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 
 import { SectionTitre } from "./SectionTitre";
+import { ScrollReveal } from "@/components/ui/motion/ScrollReveal";
 
 interface EtapeFonctionnement {
   cle: string;
@@ -71,7 +72,8 @@ export function SectionFonctionnement() {
         sousTitre={t("subtitle")}
       />
 
-      <div className="reveal grid gap-7 rounded-xl border border-ink/10 bg-paper-light p-6 sm:p-8 lg:grid-cols-2 lg:gap-10">
+      <ScrollReveal>
+        <div className="grid gap-7 rounded-xl border border-ink/10 bg-paper-light p-6 sm:p-8 lg:grid-cols-2 lg:gap-10">
         {/* Volet Client */}
         <div className="flex flex-col">
           <div className="mb-4 flex items-center gap-2">
@@ -109,7 +111,8 @@ export function SectionFonctionnement() {
             accent="ocre"
           />
         </div>
-      </div>
+        </div>
+      </ScrollReveal>
     </section>
   );
 }

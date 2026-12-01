@@ -337,7 +337,7 @@ export default function PaiementsPage() {
       {utilisateur.role === "etudiant" && (
         <NoticeCard className="mb-6">
           <p className=" text-xs text-ink-soft font-medium">
-            {t("totalReceived")}
+            {t("totalReleased")}
           </p>
 
           <p className="mt-1 font-display text-3xl">
@@ -489,6 +489,7 @@ export default function PaiementsPage() {
                   <ActionsTransaction
                     transaction={transaction}
                     onVerifie={recharger}
+                    estPayeur={utilisateur.role === "client"}
                   />
                 ),
               },

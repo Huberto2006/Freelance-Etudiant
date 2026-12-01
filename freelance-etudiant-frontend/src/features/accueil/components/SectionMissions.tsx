@@ -8,6 +8,7 @@ import type { Mission } from "@/types/missions";
 import { CarteMission } from "@/features/missions/components/CarteMission";
 import { NoticeCard } from "@/components/ui/Notice";
 import { SectionTitre } from "./SectionTitre";
+import { ScrollReveal } from "@/components/ui/motion/ScrollReveal";
 
 /**
  * Section « Missions récentes » : les dernières missions ouvertes
@@ -40,13 +41,13 @@ export function SectionMissions({ missions }: { missions: Mission[] }) {
           </div>
         </NoticeCard>
       ) : (
-        <>
+        <ScrollReveal>
           <div className="reveal-grille grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {recentes.map((mission) => (
               <CarteMission key={mission.id} mission={mission} />
             ))}
           </div>
-        </>
+        </ScrollReveal>
       )}
     </section>
   );

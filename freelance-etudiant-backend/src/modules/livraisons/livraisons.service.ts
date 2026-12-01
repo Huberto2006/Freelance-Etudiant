@@ -11,6 +11,8 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { QueryFailedError, Repository } from "typeorm";
 
 import { Livraison } from "./entities/livraison.entity";
+import { LivraisonVersion } from "./entities/livraison-version.entity";
+import type { BrouillonLivraison } from "./entities/livraison.entity";
 import { Candidature } from "../candidatures/entities/candidature.entity";
 import { Mission } from "../missions/entities/mission.entity";
 import { StatutMission } from "../missions/enums/statut-mission.enum";
@@ -18,9 +20,12 @@ import { StatutMission } from "../missions/enums/statut-mission.enum";
 import {
   CreerLivraisonDto,
   DemanderCorrectionDto,
+  SauvegarderBrouillonLivraisonDto,
 } from "./dto/livraison.dto";
 
 import { StatutLivraison } from "./enums/statut-livraison.enum";
+import { StatutVersionLivraison } from "./enums/statut-version-livraison.enum";
+import { LivraisonWorkflow } from "./livraison-workflow";
 
 import { CandidaturesService } from "../candidatures/candidatures.service";
 import { NotificationsService } from "../notifications/notifications.service";
@@ -61,22 +66,7 @@ export class LivraisonsService {
       );
     }
 
-    if (dto.lienLivrable) {
-      const plateforme = dto.plateforme?.toLowerCase();
-      const url = dto.lienLivrable.trim();
-      const estGitHub = /^https?:\/\/(www\.)?github\.com\//i.test(url);
-      const estGitLab = /^https?:\/\/(www\.)?gitlab\.com\//i.test(url);
-
-      if (
-        (plateforme === 'github' && !estGitHub) ||
-        (plateforme === 'gitlab' && !estGitLab) ||
-        (!plateforme && !estGitHub && !estGitLab)
-      ) {
-        throw new BadRequestException(
-          'Le lien ne correspond pas à la plateforme sélectionnée.',
-        );
-      }
-    }
+    this.verifierLienLivrable(dto);
 
     let saved: Livraison;
     try {
@@ -118,64 +108,54 @@ export class LivraisonsService {
         });
 
         if (existante) {
-          if (existante.statut === StatutLivraison.EN_ATTENTE) {
-            throw new ConflictException(
-              "Une livraison est déjà en attente de validation pour cette mission.",
-            );
-          }
-          if (existante.statut === StatutLivraison.VALIDEE) {
-            throw new ConflictException(
-              "Cette livraison a déjà été validée et ne peut plus être modifiée.",
-            );
-          }
-          if (
-            existante.statut !== StatutLivraison.CORRECTION_DEMANDEE ||
-            existante.correctionUtilisee
-          ) {
-            throw new ConflictException(
-              "La correction unique de cette livraison a déjà été utilisée.",
-            );
-          }
-
-          existante.historique = [
-            ...(existante.historique ?? []),
-            {
-              fichierUrl: existante.fichierUrl ?? null,
-              piecesJointes: existante.piecesJointes ?? null,
-              lienLivrable: existante.lienLivrable ?? null,
-              branche: existante.branche ?? null,
-              commentaireLivraison: existante.commentaireLivraison ?? null,
-              statut: existante.statut,
-              commentaireCorrection: existante.commentaireCorrection ?? null,
-              dateLivraison: existante.dateLivraison,
-              dateDerniereSoumission: existante.dateDerniereSoumission,
-              dateValidation: existante.dateValidation ?? null,
-              dateArchive: new Date(),
-            },
-          ];
-          this.appliquerNouvelleVersion(existante, dto);
-          existante.statut = StatutLivraison.EN_ATTENTE;
-          existante.correctionUtilisee = true;
-          existante.commentaireCorrection = undefined;
-          existante.dateDerniereSoumission = new Date();
-          return manager.save(Livraison, existante);
+          LivraisonWorkflow.assertPeutSoumettre(existante.statut);
         }
 
-        return manager.save(
-          Livraison,
+        const livraison =
+          existante ??
           manager.create(Livraison, {
             candidatureId,
-            statut: StatutLivraison.EN_ATTENTE,
+            statut: StatutLivraison.BROUILLON,
             correctionUtilisee: false,
+            nombreRevisions: 0,
+            numeroVersionCourante: 0,
             historique: [],
-            dateDerniereSoumission: new Date(),
-            fichierUrl: dto.fichierUrl,
-            lienLivrable: dto.lienLivrable?.trim(),
-            branche: dto.branche?.trim() || undefined,
-            piecesJointes: dto.piecesJointes,
-            commentaireLivraison: dto.commentaireLivraison?.trim() || undefined,
+          });
+        const numeroVersion =
+          livraison.numeroVersionCourante ?? 0;
+        const dateSoumission = new Date();
+
+        this.appliquerNouvelleVersion(livraison, dto);
+        livraison.statut =
+          LivraisonWorkflow.statutApresSoumission(numeroVersion);
+        livraison.numeroVersionCourante = numeroVersion + 1;
+        livraison.dateDerniereSoumission = dateSoumission;
+        livraison.brouillonDonnees = null;
+        livraison.commentaireCorrection = undefined;
+        livraison.piecesJointesCorrection = null;
+        livraison.correctionUtilisee =
+          (livraison.nombreRevisions ?? 0) > 0;
+
+        const savedLivraison = await manager.save(Livraison, livraison);
+        await manager.save(
+          LivraisonVersion,
+          manager.create(LivraisonVersion, {
+            livraisonId: savedLivraison.id,
+            numeroVersion: savedLivraison.numeroVersionCourante,
+            auteurId: etudiantId,
+            methode: this.determinerMethode(dto),
+            fichierUrl: dto.fichierUrl ?? null,
+            piecesJointes: dto.piecesJointes ?? null,
+            lienLivrable: dto.lienLivrable?.trim() || null,
+            plateforme: this.normaliserPlateforme(dto.plateforme),
+            branche: dto.branche?.trim() || null,
+            commentaireSoumission: dto.commentaireLivraison?.trim() || null,
+            statut: StatutVersionLivraison.SOUMISE,
+            dateSoumission,
           }),
         );
+
+        return savedLivraison;
       });
     } catch (error) {
       if (
@@ -194,8 +174,14 @@ export class LivraisonsService {
     // gagnante peut notifier le client, y compris pour la correction.
     await this.notificationsService.creer({
       destinataireId: candidature.mission.clientId,
-      type: TypeNotification.LIVRAISON_DEPOSEE,
-      titre: "Livraison déposée",
+      type:
+        saved.numeroVersionCourante > 1
+          ? TypeNotification.LIVRAISON_RESOUMISE
+          : TypeNotification.LIVRAISON_DEPOSEE,
+      titre:
+        saved.numeroVersionCourante > 1
+          ? "Livraison resoumise"
+          : "Livraison déposée",
       message: `Une livraison a été déposée pour "${candidature.mission.titre}".`,
       lienUrl: `/tableau-de-bord/livraisons?candidature=${encodeURIComponent(candidatureId)}`,
     });
@@ -220,12 +206,133 @@ export class LivraisonsService {
     return saved;
   }
 
+  async sauvegarderBrouillon(
+    candidatureId: string,
+    etudiantId: string,
+    dto: SauvegarderBrouillonLivraisonDto,
+  ): Promise<Livraison> {
+    const candidature = await this.candidaturesService.findOne(candidatureId);
+    if (candidature.etudiantId !== etudiantId) {
+      throw new ForbiddenException(
+        "Vous ne pouvez livrer que vos propres candidatures.",
+      );
+    }
+
+    this.verifierLienLivrable(dto);
+
+    return this.repo.manager.transaction(async (manager) => {
+      const mission = await manager.findOne(Mission, {
+        where: { id: candidature.missionId },
+        lock: { mode: "pessimistic_write" },
+      });
+      if (!mission) {
+        throw new NotFoundException("Mission introuvable.");
+      }
+
+      const candidatureVerrouillee = await manager.findOne(Candidature, {
+        where: { id: candidatureId },
+        lock: { mode: "pessimistic_write" },
+      });
+      if (!candidatureVerrouillee) {
+        throw new NotFoundException("Candidature introuvable.");
+      }
+      if (candidatureVerrouillee.etudiantId !== etudiantId) {
+        throw new ForbiddenException(
+          "Vous ne pouvez livrer que vos propres candidatures.",
+        );
+      }
+      this.candidaturesService.assertCandidatureAcceptee(candidatureVerrouillee);
+      if (mission.statut !== StatutMission.EN_COURS) {
+        throw new ConflictException(
+          "La mission n'est plus en cours : aucun brouillon ne peut être enregistré.",
+        );
+      }
+
+      let livraison = await manager.findOne(Livraison, {
+        where: { candidatureId },
+        lock: { mode: "pessimistic_write" },
+      });
+      if (livraison) {
+        LivraisonWorkflow.assertPeutSauvegarderBrouillon(livraison.statut);
+      } else {
+        livraison = manager.create(Livraison, {
+          candidatureId,
+          statut: StatutLivraison.BROUILLON,
+          correctionUtilisee: false,
+          nombreRevisions: 0,
+          numeroVersionCourante: 0,
+          historique: [],
+        });
+      }
+
+      livraison.brouillonDonnees = {
+        ...this.donneesBrouillon(dto),
+        dateMaj: new Date().toISOString(),
+      };
+      return manager.save(Livraison, livraison);
+    });
+  }
+
+  private verifierLienLivrable(
+    dto: CreerLivraisonDto | SauvegarderBrouillonLivraisonDto,
+  ): void {
+    if (!dto.lienLivrable) return;
+    const plateforme = dto.plateforme?.toLowerCase();
+    const url = dto.lienLivrable.trim();
+    const estGitHub = /^https?:\/\/(www\.)?github\.com\//i.test(url);
+    const estGitLab = /^https?:\/\/(www\.)?gitlab\.com\//i.test(url);
+
+    if (
+      (plateforme === "github" && !estGitHub) ||
+      (plateforme === "gitlab" && !estGitLab) ||
+      (!plateforme && !estGitHub && !estGitLab)
+    ) {
+      throw new BadRequestException(
+        "Le lien ne correspond pas à la plateforme sélectionnée.",
+      );
+    }
+  }
+
+  private donneesBrouillon(
+    dto: SauvegarderBrouillonLivraisonDto,
+  ): Omit<BrouillonLivraison, "dateMaj"> {
+    return {
+      fichierUrl: dto.fichierUrl ?? null,
+      piecesJointes: dto.piecesJointes ?? null,
+      lienLivrable: dto.lienLivrable?.trim() || null,
+      plateforme: this.normaliserPlateforme(dto.plateforme),
+      branche: dto.branche?.trim() || null,
+      commentaireLivraison: dto.commentaireLivraison?.trim() || null,
+    };
+  }
+
+  private determinerMethode(
+    dto: CreerLivraisonDto,
+  ): 'depot' | 'fichiers' | 'mixte' | null {
+    const aDepot = Boolean(dto.lienLivrable?.trim());
+    const aFichiers = Boolean(dto.fichierUrl || dto.piecesJointes?.length);
+    if (aDepot && aFichiers) return 'mixte';
+    if (aDepot) return 'depot';
+    if (aFichiers) return 'fichiers';
+    return null;
+  }
+
+  private normaliserPlateforme(
+    plateforme?: 'github' | 'gitlab',
+  ): 'github' | 'gitlab' | undefined {
+    const valeur = plateforme?.toLowerCase();
+    return valeur === 'github' || valeur === 'gitlab'
+      ? valeur
+      : undefined;
+  }
+
   private appliquerNouvelleVersion(
     livraison: Livraison,
     dto: CreerLivraisonDto,
   ): void {
     livraison.fichierUrl = dto.fichierUrl;
     livraison.lienLivrable = dto.lienLivrable?.trim() || undefined;
+    livraison.plateforme = this.normaliserPlateforme(dto.plateforme) ?? null;
     livraison.branche = dto.branche?.trim() || undefined;
     livraison.piecesJointes = dto.piecesJointes ?? null;
     livraison.commentaireLivraison =
@@ -252,6 +359,7 @@ export class LivraisonsService {
         // Evaluations liees a cette livraison : permet au frontend de
         // savoir si l'evaluation obligatoire a deja ete effectuee.
         "evaluations",
+        "versions",
       ],
     });
 
@@ -293,6 +401,13 @@ export class LivraisonsService {
       throw new ForbiddenException(
         "Vous n'êtes pas autorisé à consulter cette livraison.",
       );
+    }
+
+    if (estClientProprietaire) {
+      if (livraison.statut === StatutLivraison.BROUILLON) {
+        throw new NotFoundException("Livraison introuvable.");
+      }
+      livraison.brouillonDonnees = null;
     }
 
     return livraison;
@@ -438,12 +553,22 @@ export class LivraisonsService {
         },
       )
 
+      .andWhere("livraison.statut != :statutBrouillon", {
+        statutBrouillon: StatutLivraison.BROUILLON,
+      })
+
       .orderBy(
         "livraison.dateLivraison",
         "DESC",
       )
 
-      .getMany();
+      .getMany()
+      .then((livraisons) =>
+        livraisons.map((livraison) => {
+          livraison.brouillonDonnees = null;
+          return livraison;
+        }),
+      );
   }
 
   // ============================================================
@@ -467,28 +592,38 @@ export class LivraisonsService {
       );
     }
 
-    const dateValidation = new Date();
-    const resultat = await this.repo.update(
-      {
-        id,
-        statut: StatutLivraison.EN_ATTENTE,
-      },
-      {
-        statut: StatutLivraison.VALIDEE,
-        dateValidation,
-      },
-    );
+    const saved = await this.repo.manager.transaction(async (manager) => {
+      const livraisonVerrouillee = await manager.findOne(Livraison, {
+        where: { id },
+        lock: { mode: "pessimistic_write" },
+      });
+      if (!livraisonVerrouillee) {
+        throw new NotFoundException("Livraison introuvable.");
+      }
 
-    if (!resultat.affected || resultat.affected === 0) {
-      throw new ConflictException(
-        "Cette livraison n'est plus en attente de validation.",
-      );
-    }
+      LivraisonWorkflow.assertPeutValider(livraisonVerrouillee.statut);
+      const dateValidation = new Date();
+      livraisonVerrouillee.statut = StatutLivraison.VALIDEE;
+      livraisonVerrouillee.dateValidation = dateValidation;
+      livraisonVerrouillee.brouillonDonnees = null;
 
-    livraison.statut = StatutLivraison.VALIDEE;
-    livraison.dateValidation = dateValidation;
+      const version = await manager.findOne(LivraisonVersion, {
+        where: { livraisonId: id },
+        order: { numeroVersion: "DESC" },
+        lock: { mode: "pessimistic_write" },
+      });
+      if (version) {
+        version.statut = StatutVersionLivraison.ACCEPTEE;
+        version.decideurId = clientId;
+        version.dateDecision = dateValidation;
+        await manager.save(LivraisonVersion, version);
+      }
 
-    const saved = livraison;
+      return manager.save(Livraison, livraisonVerrouillee);
+    });
+
+    livraison.statut = saved.statut;
+    livraison.dateValidation = saved.dateValidation;
 
     // ============================================================
     // RG (fin de projet, modele sequestre) : le paiement a pu etre
@@ -555,26 +690,75 @@ export class LivraisonsService {
       );
     }
 
-    const resultat = await this.repo.update(
-      {
-        id,
-        statut: StatutLivraison.EN_ATTENTE,
-        correctionUtilisee: false,
-      },
-      {
-        statut: StatutLivraison.CORRECTION_DEMANDEE,
-        commentaireCorrection: dto.commentaireCorrection,
-      },
-    );
-    if (!resultat.affected || resultat.affected === 0) {
-      throw new ConflictException(
-        "Cette livraison ne peut plus faire l'objet d'une demande de correction.",
-      );
-    }
+    const saved = await this.repo.manager.transaction(async (manager) => {
+      const livraisonVerrouillee = await manager.findOne(Livraison, {
+        where: { id },
+        lock: { mode: "pessimistic_write" },
+      });
+      if (!livraisonVerrouillee) {
+        throw new NotFoundException("Livraison introuvable.");
+      }
 
-    livraison.statut = StatutLivraison.CORRECTION_DEMANDEE;
-    livraison.commentaireCorrection = dto.commentaireCorrection;
-    const saved = livraison;
+      LivraisonWorkflow.assertPeutDemanderCorrection(
+        livraisonVerrouillee.statut,
+        livraisonVerrouillee.nombreRevisions ?? 0,
+        livraisonVerrouillee.maxRevisions,
+      );
+
+      const dateDecision = new Date();
+      const version = await manager.findOne(LivraisonVersion, {
+        where: { livraisonId: id },
+        order: { numeroVersion: "DESC" },
+        lock: { mode: "pessimistic_write" },
+      });
+      if (version) {
+        version.statut = StatutVersionLivraison.CORRECTION_DEMANDEE;
+        version.commentaireCorrection = dto.commentaireCorrection.trim();
+        version.piecesJointesCorrection = dto.piecesJointes ?? null;
+        version.decideurId = clientId;
+        version.dateDecision = dateDecision;
+        await manager.save(LivraisonVersion, version);
+      }
+
+      livraisonVerrouillee.historique = [
+        ...(livraisonVerrouillee.historique ?? []),
+        {
+          fichierUrl: livraisonVerrouillee.fichierUrl ?? null,
+          piecesJointes: livraisonVerrouillee.piecesJointes ?? null,
+          lienLivrable: livraisonVerrouillee.lienLivrable ?? null,
+          plateforme: livraisonVerrouillee.plateforme ?? null,
+          branche: livraisonVerrouillee.branche ?? null,
+          commentaireLivraison:
+            livraisonVerrouillee.commentaireLivraison ?? null,
+          statut: StatutLivraison.CORRECTION_DEMANDEE,
+          commentaireCorrection: dto.commentaireCorrection.trim(),
+          piecesJointesCorrection: dto.piecesJointes ?? null,
+          dateLivraison: livraisonVerrouillee.dateLivraison,
+          dateDerniereSoumission:
+            livraisonVerrouillee.dateDerniereSoumission,
+          dateValidation: null,
+          dateArchive: dateDecision,
+        },
+      ];
+      livraisonVerrouillee.statut =
+        StatutLivraison.CORRECTION_DEMANDEE;
+      livraisonVerrouillee.commentaireCorrection =
+        dto.commentaireCorrection.trim();
+      livraisonVerrouillee.piecesJointesCorrection =
+        dto.piecesJointes ?? null;
+      livraisonVerrouillee.nombreRevisions =
+        (livraisonVerrouillee.nombreRevisions ?? 0) + 1;
+      livraisonVerrouillee.correctionUtilisee = true;
+
+      return manager.save(Livraison, livraisonVerrouillee);
+    });
+
+    livraison.statut = saved.statut;
+    livraison.commentaireCorrection = saved.commentaireCorrection;
+    livraison.piecesJointesCorrection = saved.piecesJointesCorrection;
+    livraison.nombreRevisions = saved.nombreRevisions;
+    livraison.correctionUtilisee = saved.correctionUtilisee;
+    livraison.historique = saved.historique;
 
     // Notification à l'étudiant
     await this.notificationsService.creer({

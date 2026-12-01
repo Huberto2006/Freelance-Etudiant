@@ -1,6 +1,7 @@
 "use client";
 
 import { StaggerContainer } from "@/components/ui/motion/StaggerContainer";
+import { ModalTransition } from "@/components/ui/motion/ModalTransition";
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink, Globe, X } from "lucide-react";
 import { clsx } from "clsx";
@@ -64,18 +65,17 @@ export function libellePortfolioUrl(
  * Fermeture : touche Échap, clic sur le fond ou bouton croix.
  */
 function VisionneuseImage({
-  url,
-  legende,
+  apercu,
   onFermer,
 }: {
-  url: string;
-  legende: string;
+  apercu: { url: string; legende: string } | null;
   onFermer: () => void;
 }) {
   const t = useTranslations("extras.portfolio");
   const boutonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
+    if (!apercu) return;
     function onTouche(e: KeyboardEvent) {
       if (e.key === "Escape") onFermer();
     }
@@ -86,40 +86,46 @@ function VisionneuseImage({
       window.removeEventListener("keydown", onTouche);
       document.body.style.overflow = "";
     };
-  }, [onFermer]);
+  }, [apercu, onFermer]);
 
   return (
-    <div
+    <ModalTransition
+      ouvert={apercu !== null}
       role="dialog"
       aria-modal="true"
-      aria-label={t("previewOf", { legende })}
-      className="animate-in-fade fixed inset-0 z-[60] flex items-center justify-center bg-black/85 p-4 sm:p-8"
-      onClick={onFermer}
+      aria-label={apercu ? t("previewOf", { legende: apercu.legende }) : undefined}
+      classeFond="fixed inset-0 z-[60] flex items-center justify-center bg-black/85 p-4 sm:p-8"
+      classePanneau="flex max-h-full max-w-full flex-col items-center gap-3"
+      surClicFond={onFermer}
     >
-      <figure
-        className="animate-pop flex max-h-full max-w-full flex-col items-center gap-3"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={url}
-          alt={legende}
-          className="max-h-[80vh] max-w-full rounded-lg object-contain shadow-2xl"
-        />
-        <figcaption className="max-w-full truncate text-xs text-white/75">
-          {legende}
-        </figcaption>
-      </figure>
-      <button
-        ref={boutonRef}
-        type="button"
-        onClick={onFermer}
-        aria-label={t("closePreview")}
-        className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-paper-light text-ink shadow-lg transition-colors hover:bg-ocre hover:text-paper-light"
-      >
-        <X size={18} />
-      </button>
-    </div>
+      {apercu && (
+        <>
+          <figure
+            className="flex max-h-full max-w-full flex-col items-center gap-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={apercu.url}
+              alt={apercu.legende}
+              className="max-h-[80vh] max-w-full rounded-lg object-contain shadow-2xl"
+            />
+            <figcaption className="max-w-full truncate text-xs text-white/75">
+              {apercu.legende}
+            </figcaption>
+          </figure>
+          <button
+            ref={boutonRef}
+            type="button"
+            onClick={onFermer}
+            aria-label={t("closePreview")}
+            className="fixed right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-paper-light text-ink shadow-lg transition-colors hover:bg-ocre hover:text-paper-light"
+          >
+            <X size={18} />
+          </button>
+        </>
+      )}
+    </ModalTransition>
   );
 }
 
@@ -224,13 +230,10 @@ export function PortfolioGalerie({
         </ul>
       )}
 
-      {apercu && (
-        <VisionneuseImage
-          url={apercu.url}
-          legende={apercu.legende}
-          onFermer={() => setApercu(null)}
-        />
-      )}
+      <VisionneuseImage
+        apercu={apercu}
+        onFermer={() => setApercu(null)}
+      />
     </div>
   );
 }

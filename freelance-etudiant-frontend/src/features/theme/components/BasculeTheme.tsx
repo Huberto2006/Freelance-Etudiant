@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Moon, Sun } from "lucide-react";
 
+import { Skeleton } from "@/components/ui/Skeleton";
 import { useTheme } from "@/features/theme/theme-context";
 
 /**
@@ -30,14 +31,7 @@ export function BasculeTheme() {
           opacity-50
         "
       >
-        <span
-          className="
-            h-4 w-4
-            animate-pulse
-            rounded-full
-            bg-current
-          "
-        />
+        <Skeleton rond className="h-4 w-4" />
       </button>
     );
   }

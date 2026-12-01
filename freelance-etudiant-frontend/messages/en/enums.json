@@ -12,7 +12,9 @@
     "refusee": "Declined"
   },
   "statutLivraison": {
+    "brouillon": "Draft",
     "en_attente": "Awaiting validation",
+    "resoumise": "Resubmitted for review",
     "validee": "Approved",
     "correction_demandee": "Revision requested"
   },

@@ -7,6 +7,7 @@ import type { Filtres } from "@/features/catalogue/components/PanneauFiltres";
 import { CATEGORIES_REPERENTIEL } from "@/lib/categories";
 
 import { useSaisieDifferee } from "../hooks/useSaisieDifferee";
+import { ModalTransition } from "@/components/ui/motion/ModalTransition";
 
 const classeChamp =
   "kianja-field-control h-11 w-full rounded-lg border-0 bg-paper-light px-3 text-base text-ink outline-none focus:outline-none transition placeholder:text-ink-soft/85 disabled:cursor-not-allowed disabled:opacity-60";
@@ -249,62 +250,56 @@ export function FeuilleFiltres<T extends string = string>({
     };
   }, [ouverte, onFermer]);
 
-  if (!ouverte) return null;
-
   return (
-    <div className="fixed inset-0 z-50 lg:hidden">
-      <div
-        className="animate-in-fade absolute inset-0 bg-ink/50"
-        onClick={onFermer}
-        aria-hidden="true"
-      />
+    <ModalTransition
+      ouvert={ouverte}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Filtres"
+      variante="bas"
+      classeFond="fixed inset-0 z-50 bg-ink/50 lg:hidden"
+      classePanneau="absolute inset-x-0 bottom-0 top-16 flex flex-col rounded-t-[20px] bg-paper-light"
+      surClicFond={onFermer}
+    >
+      <div className="flex justify-center pt-2.5" aria-hidden="true">
+        <span className="h-1 w-10 rounded bg-ink/20" />
+      </div>
 
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-label="Filtres"
-        className="animate-feuille-monte absolute inset-x-0 bottom-0 top-16 flex flex-col rounded-t-[20px] bg-paper-light"
-      >
-        <div className="flex justify-center pt-2.5" aria-hidden="true">
-          <span className="h-1 w-10 rounded bg-ink/20" />
-        </div>
+      <div className="flex items-center justify-between border-b border-ink/10 py-2 pl-5 pr-2">
+        <h2 className="font-display text-xl font-semibold text-ink">
+          Filtres
+        </h2>
+        <button
+          ref={boutonFermer}
+          type="button"
+          onClick={onFermer}
+          aria-label="Fermer les filtres"
+          className="flex h-11 w-11 items-center justify-center text-ink"
+        >
+          <X size={20} aria-hidden="true" />
+        </button>
+      </div>
 
-        <div className="flex items-center justify-between border-b border-ink/10 py-2 pl-5 pr-2">
-          <h2 className="font-display text-xl font-semibold text-ink">
-            Filtres
-          </h2>
-          <button
-            ref={boutonFermer}
-            type="button"
-            onClick={onFermer}
-            aria-label="Fermer les filtres"
-            className="flex h-11 w-11 items-center justify-center text-ink"
-          >
-            <X size={20} aria-hidden="true" />
-          </button>
-        </div>
+      <div className="flex-1 overflow-y-auto px-5 py-5">
+        <ChampsFiltres {...(props as FiltresCatalogueProps<T>)} />
+      </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-5">
-          <ChampsFiltres {...(props as FiltresCatalogueProps<T>)} />
-        </div>
-
-        <div className="flex items-center gap-4 border-t border-ink/10 px-5 pb-5 pt-3">
-          <button
-            type="button"
-            onClick={props.onReinitialiser}
-            className="min-h-11 text-sm text-ink-soft underline underline-offset-4"
-          >
-            Réinitialiser
-          </button>
-          <button
-            type="button"
-            onClick={onFermer}
-            className="min-h-12 flex-1 rounded-lg bg-ink px-4 text-[0.9375rem] font-medium text-paper-light"
-          >
-            Voir {nbResultats} {libelleResultats}
-          </button>
-        </div>
-      </section>
-    </div>
+      <div className="flex items-center gap-4 border-t border-ink/10 px-5 pb-5 pt-3">
+        <button
+          type="button"
+          onClick={props.onReinitialiser}
+          className="min-h-11 text-sm text-ink-soft underline underline-offset-4"
+        >
+          Réinitialiser
+        </button>
+        <button
+          type="button"
+          onClick={onFermer}
+          className="min-h-12 flex-1 rounded-lg bg-ink px-4 text-[0.9375rem] font-medium text-paper-light"
+        >
+          Voir {nbResultats} {libelleResultats}
+        </button>
+      </div>
+    </ModalTransition>
   );
 }

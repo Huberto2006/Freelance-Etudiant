@@ -6,6 +6,7 @@ import {
   ArrayMaxSize,
   IsArray,
   IsInt,
+  IsNotEmpty,
   IsOptional,
   IsString,
   Matches,
@@ -18,22 +19,22 @@ import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 
 /**
- * Piece jointe d'une livraison "Fichiers". L'URL est celle retournee par
- * POST /uploads/document (chemin relatif, ex. /uploads/documents/xxx.zip) :
- * le fichier est deja stocke par le module Uploads, ici on ne fait que
- * rattacher ses metadonnees a la livraison.
+ * Piece jointe d'une livraison ou d'une demande de correction.
+ * L'URL est celle retournee par POST /uploads/document (chemin relatif,
+ * ex. /uploads/documents/xxx.zip).
  */
 export class PieceJointeLivraisonDto {
   @ApiProperty({ example: '/uploads/documents/<uuid>.zip' })
   @IsString()
   @MaxLength(300)
   @Matches(REGEX_URL_DOCUMENT_UPLOAD, { message: MESSAGE_URL_DOCUMENT_UPLOAD })
-  url: string;
+  url!: string;
 
   @ApiProperty({ example: 'projet-final.zip' })
   @IsString()
+  @IsNotEmpty()
   @MaxLength(255)
-  nom: string;
+  nom!: string;
 
   @ApiProperty({ required: false, example: 1048576 })
   @IsOptional()
@@ -98,8 +99,106 @@ export class CreerLivraisonDto {
   commentaireLivraison?: string;
 }
 
+export class SauvegarderBrouillonLivraisonDto {
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  @Matches(REGEX_URL_DOCUMENT_UPLOAD, { message: MESSAGE_URL_DOCUMENT_UPLOAD })
+  fichierUrl?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  @Matches(/^https?:\/\/[^\s]+$/i, {
+    message: 'Le lien du livrable doit être une URL valide.',
+  })
+  lienLivrable?: string;
+
+  @ApiProperty({ required: false, enum: ['github', 'gitlab'] })
+  @IsOptional()
+  @IsString()
+  @Matches(/^(github|gitlab)$/i, {
+    message: 'La plateforme doit être GitHub ou GitLab.',
+  })
+  plateforme?: 'github' | 'gitlab';
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  branche?: string;
+
+  @ApiProperty({ required: false, type: [PieceJointeLivraisonDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10, { message: 'Maximum 10 pièces jointes par livraison.' })
+  @ValidateNested({ each: true })
+  @Type(() => PieceJointeLivraisonDto)
+  piecesJointes?: PieceJointeLivraisonDto[];
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  @MaxLength(5000)
+  commentaireLivraison?: string;
+}
+
 export class DemanderCorrectionDto {
   @ApiProperty()
   @IsString()
-  commentaireCorrection: string;
+  @IsNotEmpty({ message: 'Veuillez décrire les modifications attendues.' })
+  @MaxLength(5000)
+  commentaireCorrection!: string;
+
+  @ApiProperty({
+    required: false,
+    type: [PieceJointeLivraisonDto],
+    description: 'Fichiers ou captures explicatives joints par le client.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10, { message: 'Maximum 10 pièces jointes par livraison.' })
+  @ValidateNested({ each: true })
+  @Type(() => PieceJointeLivraisonDto)
+  piecesJointes?: PieceJointeLivraisonDto[];
+}
+
+export class EnvoyerMessageLivraisonDto {
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  @MaxLength(5000)
+  contenu?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  @Matches(REGEX_URL_DOCUMENT_UPLOAD, { message: MESSAGE_URL_DOCUMENT_UPLOAD })
+  pieceJointeUrl?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  pieceJointeNom?: string;
+}
+
+export class PaginationLivraisonDto {
+  @ApiProperty({ required: false, default: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number;
+
+  @ApiProperty({ required: false, default: 20 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
 }

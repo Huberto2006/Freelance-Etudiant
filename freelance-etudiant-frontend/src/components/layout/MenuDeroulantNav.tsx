@@ -8,6 +8,7 @@ import { clsx } from "clsx";
 
 import type { MenuPublicDeroulant } from "@/lib/navigation-publique";
 import { useNavLabel } from "@/i18n/use-nav-label";
+import { DropdownTransition } from "@/components/ui/motion/DropdownTransition";
 
 /**
  * Menu déroulant de la navigation publique (motif « disclosure »
@@ -139,11 +140,11 @@ export function MenuDeroulantNav({
         />
       </button>
 
-      {ouvert && (
-        <ul
-          id={panneauId}
-          className="animate-pop absolute left-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] origin-top-left overflow-hidden rounded-lg border border-ink/10 bg-paper-light p-1.5 shadow-[0_12px_32px_-12px_rgba(15,23,42,0.28)]"
-        >
+      <DropdownTransition
+        ouvert={ouvert}
+        className="absolute left-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] origin-top-left overflow-hidden rounded-lg border border-ink/10 bg-paper-light p-1.5 shadow-[0_12px_32px_-12px_rgba(15,23,42,0.28)]"
+      >
+        <ul id={panneauId}>
           {menu.elements.map((element) => {
             const Icone = element.icon;
             return (
@@ -172,7 +173,7 @@ export function MenuDeroulantNav({
             );
           })}
         </ul>
-      )}
+      </DropdownTransition>
     </div>
   );
 }

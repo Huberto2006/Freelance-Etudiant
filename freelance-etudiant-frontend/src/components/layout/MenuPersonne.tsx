@@ -20,6 +20,7 @@ import { clsx } from "clsx";
 import { useTranslations } from "next-intl";
 
 import { SelecteurLangue } from "@/components/layout/SelecteurLangue";
+import { DropdownTransition } from "@/components/ui/motion/DropdownTransition";
 import { getFileUrl } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { useLabels } from "@/i18n/use-labels";
@@ -151,12 +152,12 @@ export function MenuPersonne({
         </button>
       )}
 
-      {ouvert && (
-        <div
-          role="menu"
-          className="animate-pop absolute right-0 top-full z-[100] mt-2 max-h-[calc(100dvh-5rem)] w-64 max-w-[calc(100vw-1rem)] origin-top-right overflow-y-auto rounded-xl border border-ink/10 bg-paper-light p-1.5 shadow-[0_12px_32px_-12px_rgba(15,23,42,0.28)]"
-        >
-          {utilisateur ? (
+      <DropdownTransition
+        ouvert={ouvert}
+        role="menu"
+        className="absolute right-0 top-full z-[100] mt-2 max-h-[calc(100dvh-5rem)] w-64 max-w-[calc(100vw-1rem)] origin-top-right overflow-y-auto rounded-xl border border-ink/10 bg-paper-light p-1.5 shadow-[0_12px_32px_-12px_rgba(15,23,42,0.28)]"
+      >
+        {utilisateur ? (
             <>
               <ItemLien
                 href={ROUTE_PROFIL}
@@ -258,8 +259,7 @@ export function MenuPersonne({
               />
             </>
           )}
-        </div>
-      )}
+      </DropdownTransition>
     </div>
   );
 }

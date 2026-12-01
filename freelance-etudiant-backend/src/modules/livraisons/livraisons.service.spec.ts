@@ -8,7 +8,9 @@ import { Mission } from '../missions/entities/mission.entity';
 import { StatutCandidature } from '../candidatures/enums/statut-candidature.enum';
 import { StatutMission } from '../missions/enums/statut-mission.enum';
 import { Livraison } from './entities/livraison.entity';
+import { LivraisonVersion } from './entities/livraison-version.entity';
 import { StatutLivraison } from './enums/statut-livraison.enum';
+import { StatutVersionLivraison } from './enums/statut-version-livraison.enum';
 import { LivraisonsService } from './livraisons.service';
 
 describe('LivraisonsService', () => {
@@ -32,6 +34,7 @@ describe('LivraisonsService', () => {
 
   let service: LivraisonsService;
   let delivery: Livraison | null;
+  let versions: LivraisonVersion[];
   let manager: {
     findOne: jest.Mock;
     create: jest.Mock;
@@ -48,19 +51,32 @@ describe('LivraisonsService', () => {
 
   beforeEach(() => {
     delivery = null;
+    versions = [];
     manager = {
       findOne: jest.fn(async (entity: unknown) => {
         if (entity === Mission) return candidature.mission;
         if (entity === Candidature) return candidature;
         if (entity === Livraison) return delivery;
+        if (entity === LivraisonVersion) {
+          return [...versions].sort(
+            (a, b) => b.numeroVersion - a.numeroVersion,
+          )[0] ?? null;
+        }
         return null;
       }),
       create: jest.fn((entity: unknown, values: object) => ({
         ...(entity === Livraison ? { id: 'livraison-1' } : {}),
+        ...(entity === LivraisonVersion ? { id: `version-${versions.length + 1}` } : {}),
         ...values,
       })),
-      save: jest.fn(async (_entity: unknown, value: Livraison) => {
-        delivery = value;
+      save: jest.fn(async (entity: unknown, value: Livraison | LivraisonVersion) => {
+        if (entity === LivraisonVersion) {
+          const index = versions.findIndex((version) => version.id === value.id);
+          if (index >= 0) versions[index] = value as LivraisonVersion;
+          else versions.push(value as LivraisonVersion);
+          return value;
+        }
+        delivery = value as Livraison;
         return value;
       }),
     };
@@ -136,7 +152,7 @@ describe('LivraisonsService', () => {
     expect(notifications.creer).toHaveBeenCalledTimes(1);
   });
 
-  it('autorise une correction, garde la version précédente et bloque une seconde correction', async () => {
+  it('autorise plusieurs corrections et conserve les versions soumises', async () => {
     const initiale = await service.creer('candidature-1', 'etudiant-1', {
       lienLivrable: 'https://github.com/exemple/initial',
       plateforme: 'github',
@@ -152,7 +168,7 @@ describe('LivraisonsService', () => {
       commentaireLivraison: 'Version corrigée',
     });
 
-    expect(corrigee.statut).toBe(StatutLivraison.EN_ATTENTE);
+    expect(corrigee.statut).toBe(StatutLivraison.RESOUMISE);
     expect(corrigee.correctionUtilisee).toBe(true);
     expect(corrigee.historique).toHaveLength(1);
     expect(corrigee.historique[0]).toMatchObject({
@@ -162,16 +178,67 @@ describe('LivraisonsService', () => {
       statut: StatutLivraison.CORRECTION_DEMANDEE,
     });
     expect(corrigee.lienLivrable).toBe('https://github.com/exemple/corrige');
-    await expect(
-      service.creer('candidature-1', 'etudiant-1', {
-        lienLivrable: 'https://github.com/exemple/troisieme',
+    expect(versions).toHaveLength(2);
+    expect(versions[0].statut).toBe(StatutVersionLivraison.CORRECTION_DEMANDEE);
+    expect(versions[1].statut).toBe(StatutVersionLivraison.SOUMISE);
+
+    await service.demanderCorrection(corrigee.id, 'client-1', {
+      commentaireCorrection: 'Une seconde correction est nécessaire.',
+    });
+    const troisieme = await service.creer('candidature-1', 'etudiant-1', {
+      lienLivrable: 'https://github.com/exemple/troisieme',
+      plateforme: 'github',
+    });
+
+    expect(troisieme.statut).toBe(StatutLivraison.RESOUMISE);
+    expect(troisieme.nombreRevisions).toBe(2);
+    expect(versions).toHaveLength(3);
+  });
+
+  it('enregistre un brouillon privé puis le soumet comme première version', async () => {
+    const draft = await service.sauvegarderBrouillon(
+      'candidature-1',
+      'etudiant-1',
+      {
+        lienLivrable: 'https://github.com/exemple/brouillon',
         plateforme: 'github',
-      }),
-    ).rejects.toBeInstanceOf(ConflictException);
+      },
+    );
+
+    expect(draft.statut).toBe(StatutLivraison.BROUILLON);
+    expect(draft.brouillonDonnees).toMatchObject({
+      lienLivrable: 'https://github.com/exemple/brouillon',
+      plateforme: 'github',
+    });
+
+    const submitted = await service.creer('candidature-1', 'etudiant-1', {
+      lienLivrable: 'https://github.com/exemple/final',
+      plateforme: 'github',
+    });
+    expect(submitted.statut).toBe(StatutLivraison.EN_ATTENTE);
+    expect(submitted.brouillonDonnees).toBeNull();
+    expect(versions).toHaveLength(1);
+    expect(versions[0].numeroVersion).toBe(1);
+  });
+
+  it('respecte le plafond de révisions lorsqu’il est défini', async () => {
+    const initiale = await service.creer('candidature-1', 'etudiant-1', {
+      lienLivrable: 'https://github.com/exemple/initial',
+      plateforme: 'github',
+    });
+    if (delivery) delivery.maxRevisions = 1;
+
+    await service.demanderCorrection(initiale.id, 'client-1', {
+      commentaireCorrection: 'Une correction est nécessaire.',
+    });
+    await service.creer('candidature-1', 'etudiant-1', {
+      lienLivrable: 'https://github.com/exemple/corrige',
+      plateforme: 'github',
+    });
 
     await expect(
-      service.demanderCorrection(corrigee.id, 'client-1', {
-        commentaireCorrection: 'Nouvelle demande interdite.',
+      service.demanderCorrection(initiale.id, 'client-1', {
+        commentaireCorrection: 'Le plafond doit être appliqué.',
       }),
     ).rejects.toBeInstanceOf(ConflictException);
   });
@@ -184,6 +251,7 @@ describe('LivraisonsService', () => {
     await service.valider(submitted.id, 'client-1');
 
     expect(delivery?.dateValidation).toBeInstanceOf(Date);
+    expect(versions[0].statut).toBe(StatutVersionLivraison.ACCEPTEE);
     await expect(
       service.creer('candidature-1', 'etudiant-1', {
         lienLivrable: 'https://github.com/exemple/autre',

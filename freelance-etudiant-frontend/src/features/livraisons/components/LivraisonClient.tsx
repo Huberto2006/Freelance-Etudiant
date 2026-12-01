@@ -10,6 +10,8 @@ import {
   CircleX,
   Clock,
   Star,
+  FileUp,
+  Trash2,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useLabels } from "@/i18n/use-labels";
@@ -21,7 +23,7 @@ import { useAuth } from "@/lib/auth-context";
 
 import type { Candidature } from "@/types/candidatures";
 import type { Evaluation } from "@/types/evaluations";
-import type { Livraison } from "@/types/livraisons";
+import type { Livraison, PieceJointeLivraison } from "@/types/livraisons";
 import type { Transaction } from "@/types/paiements";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -90,6 +92,10 @@ export function LivraisonClient({
     livraison.commentaireCorrection ??
       "",
   );
+  const [piecesJointesCorrection, setPiecesJointesCorrection] =
+    useState<PieceJointeLivraison[]>([]);
+  const [uploadCorrectionEnCours, setUploadCorrectionEnCours] =
+    useState(false);
 
   const [envoi, setEnvoi] =
     useState(false);
@@ -202,6 +208,11 @@ export function LivraisonClient({
     livraisonValidee &&
     paiementConfirme &&
     evaluationEffectuee;
+  const enAttenteExamen =
+    statut === "en_attente" || statut === "resoumise";
+  const peutDemanderCorrection =
+    livraison.maxRevisions == null ||
+    (livraison.nombreRevisions ?? 0) < livraison.maxRevisions;
 
   // ==========================================================
   // ENVOI DE L'ÉVALUATION
@@ -347,6 +358,7 @@ export function LivraisonClient({
             {
               commentaireCorrection:
                 commentaireCorrection.trim(),
+              piecesJointes: piecesJointesCorrection,
             },
           );
 
@@ -356,6 +368,7 @@ export function LivraisonClient({
         );
         toast.succes(t("correctionSentToast"));
       }
+
     } catch (error) {
       console.error(
         "Erreur lors de l'action sur la livraison :",
@@ -371,6 +384,47 @@ export function LivraisonClient({
       setEnvoi(false);
       setAction(null);
       setConfirmerValidation(false);
+    }
+  }
+
+  async function ajouterPiecesCorrection(files: FileList | File[]) {
+    const selections = Array.from(files);
+    if (!selections.length) return;
+    if (piecesJointesCorrection.length + selections.length > 10) {
+      setErreur(t("errMaxFiles"));
+      return;
+    }
+
+    setErreur(null);
+    setUploadCorrectionEnCours(true);
+    try {
+      const nouvelles: PieceJointeLivraison[] = [];
+      for (const file of selections) {
+        const formData = new FormData();
+        formData.append("file", file);
+        const resultat = await api.upload<{
+          url: string;
+          nomFichier: string;
+          tailleOctets: number;
+        }>("/uploads/document", formData);
+        nouvelles.push({
+          url: resultat.url,
+          nom: resultat.nomFichier,
+          tailleOctets: resultat.tailleOctets,
+        });
+      }
+      setPiecesJointesCorrection((precedentes) => [
+        ...precedentes,
+        ...nouvelles,
+      ]);
+    } catch (error) {
+      setErreur(
+        error instanceof ApiError
+          ? error.message
+          : t("errAddFile"),
+      );
+    } finally {
+      setUploadCorrectionEnCours(false);
     }
   }
 
@@ -400,7 +454,7 @@ export function LivraisonClient({
               etudiantId,
             )}&nom=${encodeURIComponent(
               etudiantNom,
-            )}`} size="sm"
+            )}&livraison=${encodeURIComponent(livraison.id)}`} size="sm"
               variant="ghost"
               className="inline-flex items-center gap-2">
               <MessageCircle
@@ -553,15 +607,31 @@ export function LivraisonClient({
           </div>
         )}
 
+      {livraison.piecesJointesCorrection &&
+        livraison.piecesJointesCorrection.length > 0 && (
+          <div className="mt-4">
+            <p className="text-xs font-medium text-ink-soft">
+              {t("correctionFiles")}
+            </p>
+            <ul className="mt-2 space-y-2">
+              {livraison.piecesJointesCorrection.map((piece) => (
+                <li key={piece.url}>
+                  <PieceJointeAffichage url={piece.url} nom={piece.nom} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
       {/* ACTIONS CLIENT */}
 
-      {statut === "en_attente" && (
+      {enAttenteExamen && (
         <div className="mt-6 border-t border-ink/15 pt-6">
           <p className=" text-xs text-ink-soft font-medium">
             {t("actions")}
           </p>
 
-          {!livraison.correctionUtilisee && (
+          {peutDemanderCorrection && (
           <div className="mt-4">
             <Field
               label={t("correctionComment")}
@@ -582,10 +652,54 @@ export function LivraisonClient({
                 disabled={envoi}
               />
             </Field>
+            <label
+              htmlFor={`fichiers-correction-${candidature.id}`}
+              className="mt-3 inline-flex cursor-pointer items-center gap-2 text-sm text-ink-soft hover:text-ink"
+            >
+              <FileUp size={16} aria-hidden="true" />
+              {uploadCorrectionEnCours
+                ? t("uploadingFiles")
+                : t("attachCorrectionFiles")}
+              <input
+                id={`fichiers-correction-${candidature.id}`}
+                type="file"
+                multiple
+                className="sr-only"
+                onChange={(event) => {
+                  void ajouterPiecesCorrection(event.target.files ?? []);
+                  event.target.value = "";
+                }}
+                disabled={envoi || uploadCorrectionEnCours}
+              />
+            </label>
+            {piecesJointesCorrection.length > 0 && (
+              <ul className="mt-2 space-y-2 text-sm">
+                {piecesJointesCorrection.map((piece, index) => (
+                  <li
+                    key={`${piece.url}-${index}`}
+                    className="flex items-center justify-between gap-3 border border-ink/10 px-3 py-2"
+                  >
+                    <span className="min-w-0 truncate">{piece.nom}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPiecesJointesCorrection((precedentes) =>
+                          precedentes.filter((_, i) => i !== index),
+                        )
+                      }
+                      aria-label={t("removeFile", { nom: piece.nom })}
+                      className="shrink-0 text-brique"
+                    >
+                      <Trash2 size={16} aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
           )}
 
-          {livraison.correctionUtilisee && (
+          {!peutDemanderCorrection && (
             <p className="mt-4 text-sm text-ink-soft">
               {t("noMoreCorrection")}
             </p>
@@ -620,7 +734,7 @@ export function LivraisonClient({
 
             {/* CORRECTION */}
 
-            {!livraison.correctionUtilisee && (
+            {peutDemanderCorrection && (
             <Button
               type="button"
               size="sm"
@@ -631,6 +745,7 @@ export function LivraisonClient({
               }
               disabled={
                 envoi ||
+                uploadCorrectionEnCours ||
                 !commentaireCorrection.trim()
               }
             >

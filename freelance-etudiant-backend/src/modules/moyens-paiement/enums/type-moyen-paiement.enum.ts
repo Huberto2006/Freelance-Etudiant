@@ -1,6 +1,9 @@
 /** Numero Mobile Money malgache : 10 chiffres, prefixe 03 (02-038/039 inclus). */
 export const REGEX_NUMERO_MOBILE = /^0(32|33|34|38|39)\d{7}$/;
 
+/** Numeros que l'API MVola accepte pour un debit direct. */
+export const REGEX_NUMERO_MVOLA = /^0(32|33|34)\d{7}$/;
+
 /**
  * Types de moyens de paiement supportes par la plateforme.
  * RG-PAY : un etudiant peut enregistrer plusieurs moyens de paiement

@@ -16,9 +16,11 @@ import type { Transaction } from "@/types/paiements";
 export function ActionsTransaction({
   transaction,
   onVerifie,
+  estPayeur,
 }: {
   transaction: Transaction;
   onVerifie: () => void;
+  estPayeur: boolean;
 }) {
   const t = useTranslations("payments.page");
   const [verification, setVerification] = useState(false);
@@ -29,12 +31,15 @@ export function ActionsTransaction({
   const enLigne =
     transaction.provider === "mvola" || transaction.provider === "papi";
   const fournisseur = transaction.provider === "papi" ? "Papi" : "MVola";
-  const verifiable = enLigne && transaction.statut === "en_attente";
+  const verifiable =
+    estPayeur && enLigne && transaction.statut === "en_attente";
 
   // Lien Papi : seulement s'il est bien en https (jamais de lien arbitraire
   // dans l'interface).
   const lienReprise =
-    transaction.provider === "papi" && transaction.statut === "en_attente"
+    estPayeur &&
+    transaction.provider === "papi" &&
+    transaction.statut === "en_attente"
       ? lienPaiementSur(transaction.lienPaiement)
       : null;
 

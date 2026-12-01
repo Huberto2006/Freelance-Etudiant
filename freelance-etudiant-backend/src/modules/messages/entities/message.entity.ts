@@ -9,6 +9,7 @@ import {
 import { Utilisateur } from '../../users/entities/utilisateur.entity';
 import { Mission } from '../../missions/entities/mission.entity';
 import { Groupe } from '../../groupes/entities/groupe.entity';
+import { Livraison } from '../../livraisons/entities/livraison.entity';
 
 /**
  * Table Message (cf. 5.2 Messagerie Integree).
@@ -50,6 +51,13 @@ export class Message {
 
   @Column({ name: 'mission_id', nullable: true })
   missionId?: string;
+
+  @ManyToOne(() => Livraison, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'livraison_id' })
+  livraison?: Livraison | null;
+
+  @Column({ name: 'livraison_id', type: 'uuid', nullable: true })
+  livraisonId?: string | null;
 
   /**
    * Groupe destinataire (NULL pour un message individuel). La suppression

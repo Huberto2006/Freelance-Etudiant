@@ -47,6 +47,7 @@ import { MoyensPaiementService } from '../moyens-paiement/moyens-paiement.servic
 import { MoyensPaiementClientService } from '../moyens-paiement-client/moyens-paiement-client.service';
 import {
   OPERATEURS_PAR_DEFAUT,
+  REGEX_NUMERO_MVOLA,
   TypeMoyenPaiement,
 } from '../moyens-paiement/enums/type-moyen-paiement.enum';
 
@@ -314,20 +315,30 @@ export class PaiementsService implements OnModuleInit, OnModuleDestroy {
 
     // ============================================================
     // PAIEMENT PAPI (lien de paiement : mobile money / carte)
-    // Le client choisit son moyen directement sur la page Papi : aucun
-    // numero a saisir ici.
+    // Le client choisit son moyen directement sur la page Papi : les moyens
+    // enregistres dans Kianja ne sont donc pas attaches a cette transaction.
     // ============================================================
 
     if (dto.methode === MethodePaiement.PAPI) {
+      if (dto.moyenPaiementClientId) {
+        throw new BadRequestException(
+          'Un moyen de paiement client enregistré ne peut être utilisé qu’avec un paiement MVola direct.',
+        );
+      }
       return this.creerPaiementPapi(
         candidature,
         candidatureId,
         clientId,
         montantConvenu,
         snapshot,
-        dto.moyenPaiementClientId,
         reprisePapi ? existante : null,
         dto.fournisseurPapi,
+      );
+    }
+
+    if (dto.moyenPaiementClientId && dto.methode !== MethodePaiement.MVOLA) {
+      throw new BadRequestException(
+        'Un moyen de paiement client enregistré ne peut être utilisé qu’avec un paiement MVola direct.',
       );
     }
 
@@ -336,29 +347,54 @@ export class PaiementsService implements OnModuleInit, OnModuleDestroy {
     // ============================================================
 
     if (dto.methode === MethodePaiement.MVOLA) {
-      // RG-PAY-012 : si le client a choisi un moyen de paiement
-      // enregistré (plutôt que de retaper un numéro), on en reprend le
-      // numéro — après avoir vérifié qu'il lui appartient bien et qu'il
-      // est actif (MoyensPaiementClientService.trouverPourPaiement,
-      // même garde que côté bénéficiaire). dto.telephoneDebite reste
-      // prioritaire s'il est fourni directement (saisie ponctuelle,
-      // sans enregistrement).
+      // Un moyen enregistré remplace toujours le numéro ponctuel. À défaut
+      // de numéro ou d'identifiant, reprendre le moyen MVola principal actif.
       let telephoneDebite = dto.telephoneDebite;
       let moyenPaiementClientId: string | undefined;
 
-      if (!telephoneDebite && dto.moyenPaiementClientId) {
-        const moyenClient =
-          await this.moyensPaiementClientService.trouverPourPaiement(
-            dto.moyenPaiementClientId,
-            clientId,
+      if (dto.moyenPaiementClientId || !telephoneDebite) {
+        let moyenClient: Awaited<
+          ReturnType<MoyensPaiementClientService['trouverPourPaiement']>
+        >;
+        if (dto.moyenPaiementClientId) {
+          moyenClient =
+            await this.moyensPaiementClientService.trouverPourPaiement(
+              dto.moyenPaiementClientId,
+              clientId,
+            );
+        } else {
+          const moyensClient =
+            await this.moyensPaiementClientService.findMine(clientId);
+          const moyensMvola = moyensClient.filter(
+            (moyen) => moyen.actif && moyen.type === TypeMoyenPaiement.MVOLA,
           );
+          const principal =
+            moyensMvola.find((moyen) => moyen.principal) ?? moyensMvola[0];
+          if (!principal) {
+            throw new BadRequestException(
+              'Le numéro MVola du payeur est obligatoire (saisissez-le ou sélectionnez un moyen de paiement enregistré).',
+            );
+          }
+          moyenClient =
+            await this.moyensPaiementClientService.trouverPourPaiement(
+              principal.id,
+              clientId,
+            );
+        }
+
+        if (moyenClient.type !== TypeMoyenPaiement.MVOLA) {
+          throw new BadRequestException(
+            'Un moyen de paiement Orange Money ou Airtel Money ne peut pas être débité par MVola. Utilisez Papi pour ces opérateurs.',
+          );
+        }
+        if (!REGEX_NUMERO_MVOLA.test(moyenClient.numero)) {
+          throw new BadRequestException(
+            'Le numero MVola doit etre au format 034XXXXXXX (ou 032/033)',
+          );
+        }
+
         telephoneDebite = moyenClient.numero;
         moyenPaiementClientId = moyenClient.id;
-      } else if (dto.moyenPaiementClientId) {
-        // Les deux ont été fournis : on fait confiance au numéro
-        // explicite pour le débit MVola, mais on trace quand même le
-        // moyen choisi pour l'historique.
-        moyenPaiementClientId = dto.moyenPaiementClientId;
       }
 
       if (!telephoneDebite) {
@@ -478,7 +514,6 @@ export class PaiementsService implements OnModuleInit, OnModuleDestroy {
     clientId: string,
     montantConvenu: number,
     snapshot: Partial<SnapshotMoyenPaiement> = {},
-    moyenPaiementClientId?: string,
     existante: Transaction | null = null,
     fournisseur?: FournisseurPapi,
   ): Promise<Transaction> {
@@ -513,15 +548,6 @@ export class PaiementsService implements OnModuleInit, OnModuleDestroy {
       );
     }
 
-    if (moyenPaiementClientId) {
-      // Verifie propriete + actif ; le numero n'est pas utilise (Papi le
-      // demande au client sur sa page de paiement).
-      await this.moyensPaiementClientService.trouverPourPaiement(
-        moyenPaiementClientId,
-        clientId,
-      );
-    }
-
     // 1) Transaction locale (ou reprise de l'existante sans lien).
     let transaction: Transaction;
     let premiereCreation = false;
@@ -544,7 +570,6 @@ export class PaiementsService implements OnModuleInit, OnModuleDestroy {
             provider: 'papi',
             providerStatut: 'creation_en_cours',
             methodeFournisseur: fournisseur ?? null,
-            moyenPaiementClientId: moyenPaiementClientId ?? null,
             ...snapshot,
           }),
         );

@@ -679,6 +679,16 @@ export const CATALOGUE_ERREURS: readonly EntreeCatalogue[] = [
     'The MVola number must be in the format 034XXXXXXX (or 032/033).',
   ],
   [
+    'Un moyen de paiement Orange Money ou Airtel Money ne peut pas être débité par MVola. Utilisez Papi pour ces opérateurs.',
+    "Tsy azo alaina amin'ny MVola ny vola amin'ny kaonty Orange Money na Airtel Money. Ampiasao ny Papi amin'ireo mpandraharaha ireo.",
+    'An Orange Money or Airtel Money method cannot be debited through MVola. Use Papi for those providers.',
+  ],
+  [
+    'Un moyen de paiement client enregistré ne peut être utilisé qu’avec un paiement MVola direct.',
+    "Ny fomba fandoavam-bola voatahiry ho an'ny mpanjifa dia tsy azo ampiasaina afa-tsy amin'ny fandoavana MVola mivantana.",
+    'A saved client payment method can only be used with a direct MVola payment.',
+  ],
+  [
     'Impossible de définir comme principal un moyen de paiement désactivé.',
     "Tsy azo atao fomba fandoavam-bola fototra ny fomba efa nofoanana.",
     'A deactivated payment method cannot be set as the primary one.',
@@ -750,6 +760,11 @@ export const CATALOGUE_ERREURS: readonly EntreeCatalogue[] = [
     'An invoice is only issued once the payment has been confirmed.',
   ],
   [
+    "Impossible d'émettre la facture : certaines données nécessaires au paiement sont absentes.",
+    "Tsy azo avoaka ny faktiora: misy angona ilaina momba ny fandoavam-bola tsy ampy.",
+    'The invoice cannot be issued because required payment data is missing.',
+  ],
+  [
     "Vous n'avez pas acces a cette facture",
     "Tsy manana alalana hiditra amin'ity faktiora ity ianao.",
     'You do not have access to this invoice.',
@@ -768,6 +783,21 @@ export const CATALOGUE_ERREURS: readonly EntreeCatalogue[] = [
     'Le lien ne correspond pas à la plateforme sélectionnée.',
     "Tsy mifanaraka amin'ny sehatra voafidy ny rohy.",
     'The link does not match the selected platform.',
+  ],
+  [
+    'Impossible d’enregistrer un brouillon dans l’état actuel de la livraison.',
+    'Tsy azo tehirizina ho drafitra ny fanaterana amin’izao toe-javatra izao.',
+    'A draft cannot be saved in the current delivery state.',
+  ],
+  [
+    'La mission n’est plus en cours : aucun brouillon ne peut être enregistré.',
+    'Tsy mandeha intsony ity asa ity ka tsy azo tehirizina ny drafitra.',
+    'The mission is no longer in progress, so a draft cannot be saved.',
+  ],
+  [
+    'Le nombre maximal de révisions autorisées pour cette livraison a été atteint.',
+    'Efa tratra ny isan’ny fanitsiana farany ambony amin’ity fanaterana ity.',
+    'The maximum number of revisions allowed for this delivery has been reached.',
   ],
   [
     'Cette livraison a déjà été validée et ne peut plus être modifiée.',

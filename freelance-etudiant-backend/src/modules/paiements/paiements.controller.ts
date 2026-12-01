@@ -4,6 +4,7 @@ import {
   Controller,
   Get,
   Headers,
+  Logger,
   Param,
   Patch,
   Post,
@@ -40,6 +41,8 @@ import { StatutTransaction } from './enums/statut-transaction.enum';
 @UseGuards(RolesGuard)
 @Controller()
 export class PaiementsController {
+  private readonly logger = new Logger(PaiementsController.name);
+
   constructor(
     private readonly paiementsService: PaiementsService,
     private readonly configService: ConfigService,
@@ -213,15 +216,25 @@ export class PaiementsController {
   @Roles(Role.ADMIN)
   @Patch('paiements/:id/confirmer')
   @ApiOperation({ summary: 'Confirmer la reception effective des fonds' })
-  async confirmer(@Param('id', ParseUUIDPipe) id: string) {
-    return this.paiementsService.confirmer(id);
+  async confirmer(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() admin: AuthenticatedUser,
+  ) {
+    const transaction = await this.paiementsService.confirmer(id);
+    this.logger.warn('admin=' + admin.id + ' action=paiement.confirmer cible=' + id);
+    return transaction;
   }
 
   @Roles(Role.ADMIN)
   @Patch('paiements/:id/annuler')
   @ApiOperation({ summary: 'Annuler un paiement declare a tort' })
-  async annuler(@Param('id', ParseUUIDPipe) id: string) {
-    return this.paiementsService.annuler(id);
+  async annuler(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() admin: AuthenticatedUser,
+  ) {
+    const transaction = await this.paiementsService.annuler(id);
+    this.logger.warn('admin=' + admin.id + ' action=paiement.annuler cible=' + id);
+    return transaction;
   }
 }
 

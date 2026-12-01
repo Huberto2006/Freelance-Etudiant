@@ -205,6 +205,14 @@ export const BREADCRUMB_ROUTES: Record<string, RouteBreadcrumbNode> = {
     label: "Paiements",
     parent: "/tableau-de-bord/admin",
   },
+  "/tableau-de-bord/admin/missions": {
+    label: "Missions",
+    parent: "/tableau-de-bord/admin",
+  },
+  "/tableau-de-bord/admin/services": {
+    label: "Services",
+    parent: "/tableau-de-bord/admin",
+  },
 };
 
 /**

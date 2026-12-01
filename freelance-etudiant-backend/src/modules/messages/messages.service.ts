@@ -8,6 +8,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 
 import { Message } from './entities/message.entity';
+import { Livraison } from '../livraisons/entities/livraison.entity';
+import { StatutLivraison } from '../livraisons/enums/statut-livraison.enum';
 import { MessageGroupeLecture } from './entities/message-groupe-lecture.entity';
 import { EnvoyerMessageDto } from './dto/envoyer-message.dto';
 import { EnvoyerMessageGroupeDto } from './dto/envoyer-message-groupe.dto';
@@ -36,6 +38,9 @@ export class MessagesService {
 
     @InjectRepository(MessageGroupeLecture)
     private readonly lectureRepo: Repository<MessageGroupeLecture>,
+
+    @InjectRepository(Livraison)
+    private readonly livraisonRepo: Repository<Livraison>,
 
     private readonly candidaturesService: CandidaturesService,
 
@@ -160,6 +165,33 @@ export class MessagesService {
       expediteurId,
       dto.destinataireId,
     );
+
+    if (dto.livraisonId) {
+      const livraison = await this.livraisonRepo.findOne({
+        where: { id: dto.livraisonId },
+        relations: [
+          'candidature.etudiant',
+          'candidature.mission',
+        ],
+      });
+      if (!livraison || livraison.statut === StatutLivraison.BROUILLON) {
+        throw new NotFoundException('Livraison introuvable.');
+      }
+
+      const etudiantId =
+        livraison.candidature.etudiant.utilisateurId;
+      const clientId = livraison.candidature.mission.clientId;
+      const participantsCorrespondent =
+        (expediteurId === etudiantId &&
+          dto.destinataireId === clientId) ||
+        (expediteurId === clientId &&
+          dto.destinataireId === etudiantId);
+      if (!participantsCorrespondent) {
+        throw new ForbiddenException(
+          "Vous ne pouvez associer un message qu'à une livraison de votre conversation.",
+        );
+      }
+    }
 
     const message =
       this.repo.create({

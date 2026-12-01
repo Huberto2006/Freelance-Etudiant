@@ -219,6 +219,14 @@ export const navigationParRole: Record<Role, GroupeNav[]> = {
           href: "/tableau-de-bord/admin/paiements",
           label: "Paiements",
         },
+        {
+          href: "/tableau-de-bord/admin/missions",
+          label: "Missions",
+        },
+        {
+          href: "/tableau-de-bord/admin/services",
+          label: "Services",
+        },
       ],
     },
     {

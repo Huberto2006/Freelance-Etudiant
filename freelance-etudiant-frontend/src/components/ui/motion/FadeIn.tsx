@@ -4,8 +4,12 @@ import type { ElementType, HTMLAttributes, ReactNode } from "react";
 const CLASSES = {
   /** Fondu + montée de 6 px : contenu qui change (étape de formulaire). */
   remonte: "entree-remonte",
+  /** Fondu + descente de 8 px. */
+  descend: "entree-descend",
   /** Fondu simple : élément neutre. */
   fondu: "animate-in-fade",
+  /** Mise à l'échelle discrète (0.97 -> 1). */
+  echelle: "entree-echelle",
   /** Entrée d'emphase, réservée aux premières vues (640 ms). */
   scene: "scene-in",
   /** Révélation au défilement, si le navigateur la prend en charge. */

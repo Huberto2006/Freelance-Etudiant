@@ -27,4 +27,11 @@ export class StatistiquesController {
   async etudiant(@CurrentUser() user: AuthenticatedUser) {
     return this.statistiquesService.tableauDeBordEtudiant(user.id);
   }
+
+  @Roles(Role.CLIENT)
+  @Get('client/me')
+  @ApiOperation({ summary: 'Tableau de bord personnel client' })
+  async client(@CurrentUser() user: AuthenticatedUser) {
+    return this.statistiquesService.tableauDeBordClient(user.id);
+  }
 }

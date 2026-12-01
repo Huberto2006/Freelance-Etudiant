@@ -98,6 +98,9 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  experimental: {
+    agentUpgrade: "security",
+  },
   output: "standalone",
   allowedDevOrigins: [
     "192.168.0.153",

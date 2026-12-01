@@ -7,6 +7,7 @@ export enum TypeNotification {
   CANDIDATURE_REFUSEE = 'candidature_refusee',
   NOUVEAU_MESSAGE = 'nouveau_message',
   LIVRAISON_DEPOSEE = 'livraison_deposee',
+  LIVRAISON_RESOUMISE = 'livraison_resoumise',
   LIVRAISON_VALIDEE = 'livraison_validee',
   CORRECTION_DEMANDEE = 'correction_demandee',
   NOUVELLE_EVALUATION = 'nouvelle_evaluation',

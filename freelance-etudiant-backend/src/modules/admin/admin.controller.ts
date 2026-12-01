@@ -20,6 +20,8 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Role } from '../../common/enums/role.enum';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../auth/interfaces/authenticated-user.interface';
+import { FiltrerMissionsDto } from '../missions/dto/filtrer-missions.dto';
+import { FiltrerServicesDto } from '../services/dto/filtrer-services.dto';
 
 /**
  * Fonctionnalites Administrateur (2.3 du cahier des charges) :
@@ -72,6 +74,18 @@ export class AdminController {
     return this.usersService.findAll(role);
   }
 
+  @Get('moderation/missions')
+  @ApiOperation({ summary: 'Lister les missions ouvertes du catalogue pour moderation' })
+  async listerMissionsPourModeration(@Query() filtres: FiltrerMissionsDto) {
+    return this.missionsService.findAllPourModeration(filtres);
+  }
+
+  @Get('moderation/services')
+  @ApiOperation({ summary: 'Lister les services visibles ou masques pour moderation' })
+  async listerServicesPourModeration(@Query() filtres: FiltrerServicesDto) {
+    return this.servicesService.findAllPourModeration(filtres);
+  }
+
   @Patch('utilisateurs/:id/suspendre')
   @ApiOperation({ summary: 'Suspendre un compte utilisateur' })
   async suspendre(
@@ -89,6 +103,7 @@ export class AdminController {
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() admin: AuthenticatedUser,
   ) {
+    await this.garderCompteSensible(admin, id);
     this.audit(admin, 'reactiver', id);
     return this.usersService.setSuspendu(id, false);
   }
@@ -110,6 +125,7 @@ export class AdminController {
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() admin: AuthenticatedUser,
   ) {
+    await this.garderCompteSensible(admin, id);
     this.audit(admin, 'activer', id);
     return this.usersService.setActif(id, true);
   }

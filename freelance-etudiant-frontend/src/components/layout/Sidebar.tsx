@@ -1,6 +1,7 @@
 "use client";
 
 import { SectionSidebar, TiroirSidebar } from "@/components/ui/motion/SidebarTransition";
+import { DropdownTransition } from "@/components/ui/motion/DropdownTransition";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -540,22 +541,21 @@ export function Sidebar({
             {liens.map(renderLien)}
           </SectionSidebar>
 
-          {collapsed && afficheSousMenu && (
-            <div
-              role="region"
-              aria-label={tn(item.label)}
-              className="animate-slide-down fixed z-[80] min-w-52 rounded-xl border border-white/10 bg-panel p-2 shadow-xl"
-              style={{
-                top: positionFlottante.top,
-                left: positionFlottante.left,
-              }}
-            >
-              <p className="px-3 py-2 text-xs font-semibold text-white/55">
-                {tn(item.label)}
-              </p>
-              <div className="space-y-1">{liens.map(renderLien)}</div>
-            </div>
-          )}
+          <DropdownTransition
+            ouvert={collapsed && afficheSousMenu}
+            role="region"
+            aria-label={tn(item.label)}
+            className="fixed z-[80] min-w-52 origin-top-left rounded-xl border border-white/10 bg-panel p-2 shadow-xl"
+            style={{
+              top: positionFlottante.top,
+              left: positionFlottante.left,
+            }}
+          >
+            <p className="px-3 py-2 text-xs font-semibold text-white/55">
+              {tn(item.label)}
+            </p>
+            <div className="space-y-1">{liens.map(renderLien)}</div>
+          </DropdownTransition>
         </div>
       );
     }

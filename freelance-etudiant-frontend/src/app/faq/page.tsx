@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { ChevronDown, CircleHelp, LifeBuoy } from "lucide-react";
+import { CircleHelp, LifeBuoy } from "lucide-react";
 
 import { EnTetePagePublique } from "@/components/layout/EnTetePagePublique";
+import { AnimatedAccordion } from "@/components/ui/motion/AnimatedAccordion";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("faq");
@@ -76,19 +77,12 @@ export default async function PageFaq() {
 
             <div className="mt-4 divide-y divide-ink/10 overflow-hidden rounded-xl border border-ink/10 bg-paper-light shadow-xs">
               {theme.questions.map((element) => (
-                <details key={element} className="group">
-                  <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 px-4 py-3 text-sm font-medium text-ink marker:content-none hover:bg-ink/5 focus-visible:outline-2 focus-visible:-outline-offset-2 [&::-webkit-details-marker]:hidden">
-                    <span>{cle(theme.id, element, "question")}</span>
-                    <ChevronDown
-                      size={16}
-                      aria-hidden="true"
-                      className="shrink-0 text-ink-soft transition-transform group-open:rotate-180 motion-reduce:transition-none"
-                    />
-                  </summary>
-                  <p className="px-4 pb-4 text-sm leading-relaxed text-ink-soft">
-                    {cle(theme.id, element, "answer")}
-                  </p>
-                </details>
+                <AnimatedAccordion
+                  key={element}
+                  titre={cle(theme.id, element, "question")}
+                >
+                  {cle(theme.id, element, "answer")}
+                </AnimatedAccordion>
               ))}
             </div>
           </section>

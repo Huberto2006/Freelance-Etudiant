@@ -3,6 +3,7 @@ import { useTranslations } from "next-intl";
 import { BriefcaseBusiness, GraduationCap, Layers } from "lucide-react";
 
 import { SectionTitre } from "./SectionTitre";
+import { ScrollReveal } from "@/components/ui/motion/ScrollReveal";
 
 interface Pilier {
   cle: string;
@@ -98,30 +99,32 @@ export function SectionAudiences() {
         sousTitre={t("subtitle")}
       />
 
-      <div className="reveal-grille grid gap-6 lg:grid-cols-2">
-        <Volet
-          ns="client"
-          accent="bleu"
-          icone={BriefcaseBusiness}
-          etiquette={t("client.label")}
-          titre={t("client.title")}
-          intro={t("client.intro")}
-          piliers={PILIERS_CLIENT}
-          lienHref="/services"
-          lienLabel={t("client.link")}
-        />
-        <Volet
-          ns="student"
-          accent="ocre"
-          icone={GraduationCap}
-          etiquette={t("student.label")}
-          titre={t("student.title")}
-          intro={t("student.intro")}
-          piliers={PILIERS_ETUDIANT}
-          lienHref="/missions"
-          lienLabel={t("student.link")}
-        />
-      </div>
+      <ScrollReveal>
+        <div className="reveal-grille grid gap-6 lg:grid-cols-2">
+          <Volet
+            ns="client"
+            accent="bleu"
+            icone={BriefcaseBusiness}
+            etiquette={t("client.label")}
+            titre={t("client.title")}
+            intro={t("client.intro")}
+            piliers={PILIERS_CLIENT}
+            lienHref="/services"
+            lienLabel={t("client.link")}
+          />
+          <Volet
+            ns="student"
+            accent="ocre"
+            icone={GraduationCap}
+            etiquette={t("student.label")}
+            titre={t("student.title")}
+            intro={t("student.intro")}
+            piliers={PILIERS_ETUDIANT}
+            lienHref="/missions"
+            lienLabel={t("student.link")}
+          />
+        </div>
+      </ScrollReveal>
     </section>
   );
 }

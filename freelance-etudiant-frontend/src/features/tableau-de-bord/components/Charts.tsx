@@ -28,10 +28,12 @@ function InfoBulle({
   active,
   payload,
   label,
+  formatValeur,
 }: {
   active?: boolean;
   payload?: Array<{ name?: string; value?: number }>;
   label?: string;
+  formatValeur?: (valeur: number) => string;
 }) {
   if (!active || !payload || payload.length === 0) return null;
   return (
@@ -43,7 +45,9 @@ function InfoBulle({
       )}
       {payload.map((item, i) => (
         <p key={item.name ?? i} className="font-display text-sm text-ink">
-          {item.value?.toLocaleString("fr-FR")}
+          {item.value === undefined
+            ? ""
+            : formatValeur?.(item.value) ?? item.value.toLocaleString("fr-FR")}
         </p>
       ))}
     </div>
@@ -108,7 +112,7 @@ export function BarreMensuelle({
               />
               <Tooltip
                 cursor={{ fill: "var(--color-ink)", fillOpacity: 0.06 }}
-                content={<InfoBulle />}
+                content={<InfoBulle formatValeur={formatValeur} />}
               />
               <Bar dataKey={cleValeur} fill={couleur} radius={[6, 6, 0, 0]} maxBarSize={40} />
             </BarChart>
@@ -128,17 +132,19 @@ export function AnneauRepartition({
   donnees,
   cleValeur = "total",
   cleLabel = "categorie",
+  formatValeur,
 }: {
   titre: string;
   sous_titre?: string;
   donnees: Array<Record<string, string | number>>;
   cleValeur?: string;
   cleLabel?: string;
+  formatValeur?: (valeur: number) => string;
 }) {
   const total = donnees.reduce((s, d) => s + Number(d[cleValeur] || 0), 0);
 
   return (
-    <NoticeCard className="sm:col-span-3">
+    <NoticeCard>
       <p className="text-xs text-ink-soft mb-1 font-medium">
         {titre}
       </p>
@@ -167,7 +173,7 @@ export function AnneauRepartition({
                     <Cell key={i} fill={PALETTE[i % PALETTE.length]} />
                   ))}
                 </Pie>
-                <Tooltip content={<InfoBulle />} />
+                <Tooltip content={<InfoBulle formatValeur={formatValeur} />} />
               </PieChart>
             </ResponsiveContainer>
           </div>
@@ -186,7 +192,9 @@ export function AnneauRepartition({
                   {d[cleLabel]}
                 </span>
                 <span className="tabular-nums text-ink">
-                  {d[cleValeur]}
+                  {formatValeur
+                    ? formatValeur(Number(d[cleValeur]))
+                    : d[cleValeur]}
                   <span className="text-ink-soft/85">
                     {" "}
                     · {Math.round((Number(d[cleValeur]) / total) * 100)}%

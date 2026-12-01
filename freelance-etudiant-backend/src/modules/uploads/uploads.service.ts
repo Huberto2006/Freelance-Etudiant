@@ -178,12 +178,42 @@ export class UploadsService implements OnModuleInit, OnModuleDestroy {
           SELECT 1 FROM livraisons l
           JOIN candidatures c ON c.id = l.candidature_id
           JOIN missions mi ON mi.id = c.mission_id
-          WHERE (l.fichier_url = $2 OR l.pieces_jointes @> $3::jsonb)
+          WHERE (
+            l.fichier_url = $2
+            OR l.pieces_jointes @> $3::jsonb
+            OR l.pieces_jointes_correction @> $3::jsonb
+            OR (
+              c.etudiant_id = $1
+              AND l.brouillon_donnees IS NOT NULL
+              AND (
+                l.brouillon_donnees->>'fichierUrl' = $2
+                OR (l.brouillon_donnees->'piecesJointes') @> $3::jsonb
+              )
+            )
+          )
             AND (
               c.etudiant_id = $1 OR mi.client_id = $1
               OR EXISTS (
                 SELECT 1 FROM membres_groupes mg2
                 WHERE mg2.groupe_id = c.groupe_id AND mg2.etudiant_id = $1
+              )
+            )
+        )
+        OR EXISTS (
+          SELECT 1 FROM livraison_versions lv
+          JOIN livraisons l ON l.id = lv.livraison_id
+          JOIN candidatures c ON c.id = l.candidature_id
+          JOIN missions mi ON mi.id = c.mission_id
+          WHERE (
+            lv.fichier_url = $2
+            OR lv.pieces_jointes @> $3::jsonb
+            OR lv.pieces_jointes_correction @> $3::jsonb
+          )
+            AND (
+              c.etudiant_id = $1 OR mi.client_id = $1
+              OR EXISTS (
+                SELECT 1 FROM membres_groupes mg3
+                WHERE mg3.groupe_id = c.groupe_id AND mg3.etudiant_id = $1
               )
             )
         )

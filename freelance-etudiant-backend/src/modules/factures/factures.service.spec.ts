@@ -96,6 +96,24 @@ describe('FacturesService', () => {
     await expect(service.genererPourTransaction('t1')).resolves.toBeDefined();
   });
 
+  it('n’émet pas de facture avec des données comptables manquantes', async () => {
+    const casInvalides = [
+      transaction({ candidature: undefined }),
+      transaction({ client: { nom: 'Client', email: '' } }),
+      transaction({ etudiant: { nom: ' ' } }),
+      transaction({ dateConfirmation: null }),
+    ];
+
+    for (const tx of casInvalides) {
+      const { service, dataSource, manager } = creer({ tx });
+      await expect(service.genererPourTransaction('t1')).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(dataSource.transaction).not.toHaveBeenCalled();
+      expect(manager.query).not.toHaveBeenCalled();
+    }
+  });
+
   it('transaction inconnue -> 404', async () => {
     const { service } = creer({ tx: null });
     await expect(service.genererPourTransaction('x')).rejects.toThrow(NotFoundException);

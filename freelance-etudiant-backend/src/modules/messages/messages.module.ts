@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { Message } from './entities/message.entity';
 import { MessageGroupeLecture } from './entities/message-groupe-lecture.entity';
+import { Livraison } from '../livraisons/entities/livraison.entity';
 import { MessagesService } from './messages.service';
 import { MessagesController } from './messages.controller';
 
@@ -17,6 +18,7 @@ import { AmitieModule } from '../amitie/amitie.module';
     TypeOrmModule.forFeature([
       Message,
       MessageGroupeLecture,
+      Livraison,
     ]),
 
     CandidaturesModule,

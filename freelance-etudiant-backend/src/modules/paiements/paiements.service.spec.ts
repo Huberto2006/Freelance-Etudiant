@@ -1,3 +1,4 @@
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { PaiementsService } from './paiements.service';
@@ -33,6 +34,10 @@ describe('PaiementsService', () => {
     initierPaiement: jest.Mock;
   };
   let notificationsService: { creer: jest.Mock };
+  let moyensPaiementClientService: {
+    trouverPourPaiement: jest.Mock;
+    findMine: jest.Mock;
+  };
 
   beforeEach(async () => {
     repo = {
@@ -48,6 +53,10 @@ describe('PaiementsService', () => {
       initierPaiement: jest.fn(),
     };
     notificationsService = { creer: jest.fn().mockResolvedValue(undefined) };
+    moyensPaiementClientService = {
+      trouverPourPaiement: jest.fn(),
+      findMine: jest.fn(),
+    };
 
     const moduleRef = await Test.createTestingModule({
       providers: [
@@ -95,7 +104,7 @@ describe('PaiementsService', () => {
         },
         {
           provide: MoyensPaiementClientService,
-          useValue: { trouverPourPaiement: jest.fn() },
+          useValue: moyensPaiementClientService,
         },
         { provide: ConfigService, useValue: { get: jest.fn() } },
         { provide: FacturesService, useValue: {} },
@@ -141,6 +150,82 @@ describe('PaiementsService', () => {
       { providerStatut: 'initiation_inconnue' },
     );
     expect(notificationsService.creer).not.toHaveBeenCalled();
+  });
+
+  it('refuse un moyen MVola appartenant a un autre client meme si un numero est fourni', async () => {
+    moyensPaiementClientService.trouverPourPaiement.mockRejectedValue(
+      new ForbiddenException('Ce moyen de paiement ne vous appartient pas'),
+    );
+
+    await expect(
+      service.creer('candidature-1', 'client-1', {
+        methode: MethodePaiement.MVOLA,
+        telephoneDebite: '0341234567',
+        moyenPaiementClientId: 'moyen-client-tiers',
+        moyenPaiementId: 'moyen-etudiant-1',
+      }),
+    ).rejects.toThrow(ForbiddenException);
+
+    expect(moyensPaiementClientService.trouverPourPaiement).toHaveBeenCalledWith(
+      'moyen-client-tiers',
+      'client-1',
+    );
+    expect(repo.save).not.toHaveBeenCalled();
+    expect(mvolaService.initierPaiement).not.toHaveBeenCalled();
+  });
+
+  it('refuse un moyen client enregistré sur la redirection Papi', async () => {
+    await expect(
+      service.creer('candidature-1', 'client-1', {
+        methode: MethodePaiement.PAPI,
+        moyenPaiementId: 'moyen-etudiant-1',
+        moyenPaiementClientId: 'moyen-client-1',
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    expect(repo.save).not.toHaveBeenCalled();
+  });
+
+  it('refuse d’utiliser Orange Money directement sur MVola', async () => {
+    moyensPaiementClientService.trouverPourPaiement.mockResolvedValue({
+      id: 'moyen-client-1',
+      type: TypeMoyenPaiement.ORANGE_MONEY,
+      numero: '0321234567',
+      actif: true,
+    });
+
+    await expect(
+      service.creer('candidature-1', 'client-1', {
+        methode: MethodePaiement.MVOLA,
+        telephoneDebite: '0341234567',
+        moyenPaiementClientId: 'moyen-client-1',
+        moyenPaiementId: 'moyen-etudiant-1',
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    expect(repo.save).not.toHaveBeenCalled();
+    expect(mvolaService.initierPaiement).not.toHaveBeenCalled();
+  });
+
+  it('refuse le débit MVola sans numéro ni moyen MVola actif enregistré', async () => {
+    moyensPaiementClientService.findMine.mockResolvedValue([
+      {
+        id: 'moyen-orange-1',
+        type: TypeMoyenPaiement.ORANGE_MONEY,
+        numero: '0321234567',
+        principal: true,
+        actif: true,
+      },
+    ]);
+
+    await expect(
+      service.creer('candidature-1', 'client-1', {
+        methode: MethodePaiement.MVOLA,
+        moyenPaiementId: 'moyen-etudiant-1',
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    expect(mvolaService.initierPaiement).not.toHaveBeenCalled();
   });
 
   it('annulation concurrente : n’ecrase pas une confirmation deja commitee', async () => {

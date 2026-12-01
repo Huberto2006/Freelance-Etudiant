@@ -212,6 +212,28 @@ export class MissionsService {
     return missions.map(projeterMission);
   }
 
+  async findAllPourModeration(filtres: FiltrerMissionsDto) {
+    const limite = filtres.limite ?? 100;
+    const page = filtres.page ?? 1;
+    const missions = await this.repo
+      .createQueryBuilder('mission')
+      .leftJoinAndSelect('mission.client', 'client')
+      .leftJoinAndSelect('client.utilisateur', 'utilisateur')
+      .where('mission.statut = :statut', { statut: StatutMission.OUVERTE })
+      .andWhere('mission.dateLimite >= :aujourdhui', {
+        aujourdhui: jourCourant(),
+      })
+      .orderBy('mission.dateCreation', 'DESC')
+      .take(limite)
+      .skip((page - 1) * limite)
+      .getMany();
+
+    return missions.map((mission) => ({
+      ...projeterMission(mission),
+      estModere: mission.estModere,
+    }));
+  }
+
   async findOne(id: string): Promise<Mission> {
     const mission = await this.repo.findOne({
       where: { id },

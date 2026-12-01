@@ -1,9 +1,27 @@
 /**
- * Jetons de mouvement côté JavaScript, miroir de ceux de globals.css
- * (--ease-out-soft, --duree-rapide, --duree-base, --duree-lente).
+ * Jetons de mouvement côté JavaScript : source unique réexportée depuis
+ * `@/lib/animations/config` et `@/lib/animations/transitions`.
  */
-export const COURBE_DOUCE = [0.22, 1, 0.36, 1] as const;
+export {
+  COURBE_DOUCE,
+  COURBE_EMPHASE,
+  DELAI_STAGGER,
+  DEPLACEMENT_SECTION,
+  DEPLACEMENT_SUBTIL,
+  DUREE_BASE,
+  DUREE_LENTE,
+  DUREE_RAPIDE,
+  DUREE_SECTION,
+  ECHELLE_MODALE,
+  ECHELLE_SURVOL,
+  VIEWPORT_REVEAL,
+} from "@/lib/animations/config";
 
-export const DUREE_RAPIDE = 0.15;
-export const DUREE_BASE = 0.22;
-export const DUREE_LENTE = 0.32;
+export {
+  transitionInstant,
+  transitionPanneau,
+  transitionRapide,
+  transitionRessortDoux,
+  transitionSection,
+  transitionStandard,
+} from "@/lib/animations/transitions";

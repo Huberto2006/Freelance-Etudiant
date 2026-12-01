@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/Notice";
 import { Button } from "@/components/ui/Button";
 import { SqueletteCatalogue } from "@/features/catalogue/components/SqueletteCatalogue";
+import { StaggerContainer } from "@/components/ui/motion/StaggerContainer";
 import { useAuth } from "@/lib/auth-context";
 
 export default function PublicationsPage() {
@@ -577,7 +578,7 @@ function PublicationsContent() {
                 </p>
               </div>
 
-              <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+              <StaggerContainer className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
                 {publicationsFiltrees.map((item) =>
                   item.type === "mission" ? (
                     <CarteMission
@@ -593,7 +594,7 @@ function PublicationsContent() {
                     />
                   ),
                 )}
-              </div>
+              </StaggerContainer>
             </>
           )}
         </div>
